@@ -68,6 +68,8 @@ func NewRouter(d Deps) http.Handler {
 			r.Get("/today", s.today)
 			r.Get("/projects/{id}/board", s.board)
 			r.Get("/search", s.search)
+			r.Get("/export", s.exportData)
+			r.Post("/import", s.importData)
 		})
 		r.NotFound(func(w http.ResponseWriter, _ *http.Request) {
 			writeError(w, http.StatusNotFound, "not_found", "no such endpoint")
