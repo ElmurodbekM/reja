@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"log"
 	"net/http"
 	"os"
@@ -17,6 +18,7 @@ import (
 	"github.com/ElmurodbekM/reja/internal/config"
 	"github.com/ElmurodbekM/reja/internal/db"
 	dbq "github.com/ElmurodbekM/reja/internal/db/sqlc"
+	"github.com/ElmurodbekM/reja/web"
 )
 
 func main() {
@@ -56,9 +58,13 @@ func serve(args []string) error {
 	}
 	defer d.Close()
 	q := dbq.New(d)
+	static, err := fs.Sub(web.Dist, "dist")
+	if err != nil {
+		return err
+	}
 	handler := api.NewRouter(api.Deps{
 		DB: d, Q: q, Auth: &auth.Service{Q: q},
-		LoginFailDelay: time.Second,
+		Static: static, LoginFailDelay: time.Second,
 	})
 
 	srv := &http.Server{Addr: fmt.Sprintf(":%d", cfg.Port), Handler: handler, ReadHeaderTimeout: 10 * time.Second}

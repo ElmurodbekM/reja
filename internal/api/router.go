@@ -17,7 +17,7 @@ type Deps struct {
 	DB     *sql.DB
 	Q      *dbq.Queries
 	Auth   *auth.Service
-	Static fs.FS // embedded SPA (mounted in a later task)
+	Static fs.FS // embedded SPA; nil disables SPA serving
 
 	// LoginFailDelay is slept (serialized) after each wrong password to slow brute force.
 	// Production sets 1s; tests leave it zero.
@@ -29,7 +29,7 @@ type Deps struct {
 
 type server struct{ Deps }
 
-// NewRouter builds the HTTP handler: /api/v1 plus (later) the SPA.
+// NewRouter builds the HTTP handler: /api/v1 plus the SPA fallback.
 func NewRouter(d Deps) http.Handler {
 	s := &server{d}
 	r := chi.NewRouter()
@@ -75,6 +75,9 @@ func NewRouter(d Deps) http.Handler {
 			writeError(w, http.StatusNotFound, "not_found", "no such endpoint")
 		})
 	})
+	if d.Static != nil {
+		r.NotFound(spaHandler(d.Static).ServeHTTP)
+	}
 	return r
 }
 
