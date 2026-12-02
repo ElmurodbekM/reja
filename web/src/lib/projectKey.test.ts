@@ -16,7 +16,7 @@ describe('suggestKey', () => {
   })
   it('returns an empty string when nothing usable is left', () => {
     expect(suggestKey('')).toBe('')
-    expect(suggestKey('7 🚀')).toBe('')
+    expect(suggestKey('7 + 9')).toBe('')
     expect(suggestKey('X')).toBe('')
   })
 })

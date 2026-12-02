@@ -1,4 +1,4 @@
-import { useState, type CSSProperties } from 'react'
+import type { CSSProperties } from 'react'
 import { toast } from 'sonner'
 import { useLabels, useUpdateTask } from '../api/hooks'
 import type { Project, Status, Task } from '../api/types'
@@ -23,31 +23,26 @@ export function TaskRow({ task, project, onOpen, hideDue }: Props) {
   const lang = useLang()
   const update = useUpdateTask()
   const { data: labels } = useLabels()
-  // Shown immediately on toggle, before the refetch moves or removes the row.
-  const [pending, setPending] = useState<Status | null>(null)
-  const status = pending ?? task.status
+  const status = task.status
   const done = status === 'done'
   const color = project?.color ?? FALLBACK_COLOR
   const today = localToday()
   const overdue = !done && task.dueDate !== null && task.dueDate < today
   const taskLabels = (labels ?? []).filter((l) => task.labelIds.includes(l.id))
 
+  // The cache is updated optimistically by useUpdateTask; ignore clicks until it settles.
   function toggle() {
+    if (update.isPending) return
     const prev = task.status
     const next: Status = done ? 'todo' : 'done'
-    setPending(next)
-    update.mutate(
-      { id: task.id, status: next },
-      {
-        onSuccess: () => {
-          if (next === 'done')
-            toast(t('task.completed', { key: task.key }), {
-              action: { label: t('common.undo'), onClick: () => update.mutate({ id: task.id, status: prev }) },
-            })
-        },
-        onSettled: () => setPending(null),
-      },
-    )
+    // Promise callbacks (unlike mutate's) still run after the row unmounts, e.g. when Today drops a done task.
+    const fail = () => toast.error(t('app.error'))
+    update.mutateAsync({ id: task.id, status: next }).then(() => {
+      if (next === 'done')
+        toast(t('task.completed', { key: task.key }), {
+          action: { label: t('common.undo'), onClick: () => update.mutateAsync({ id: task.id, status: prev }).catch(fail) },
+        })
+    }, fail)
   }
 
   return (

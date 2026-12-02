@@ -6,6 +6,7 @@ import { ApiError } from '../api/client'
 import { useCreateProject, useProjects, useUpdateProject } from '../api/hooks'
 import type { Project } from '../api/types'
 import { useT, type TKey } from '../i18n'
+import { DEFAULT_PROJECT_ICON, PROJECT_ICONS } from '../lib/projectIcons'
 import { sanitizeKey, suggestKey } from '../lib/projectKey'
 
 export const PROJECT_COLORS: { hex: string; name: TKey }[] = [
@@ -20,15 +21,8 @@ export const PROJECT_COLORS: { hex: string; name: TKey }[] = [
 ]
 
 const KEY_RE = /^[A-Z]{2,5}$/
-const DEFAULT_ICON = '📁'
 
 type Props = { mode: 'create' | 'edit'; project?: Project; onClose: () => void }
-
-/** Keeps only the last typed grapheme, so the field always holds one emoji. */
-function lastGrapheme(v: string): string {
-  const segs = [...new Intl.Segmenter().segment(v)]
-  return segs.at(-1)?.segment ?? ''
-}
 
 /** Modal for creating or editing a project (native <dialog>: focus trap and Esc for free). */
 export function ProjectDialog({ mode, project, onClose }: Props) {
@@ -45,7 +39,7 @@ export function ProjectDialog({ mode, project, onClose }: Props) {
   const [name, setName] = useState(project?.name ?? '')
   const [key, setKey] = useState(project?.key ?? '')
   const [keyTouched, setKeyTouched] = useState(mode === 'edit')
-  const [icon, setIcon] = useState(project?.icon ?? DEFAULT_ICON)
+  const [icon, setIcon] = useState(project?.icon || DEFAULT_PROJECT_ICON)
   const [color, setColor] = useState(project?.color ?? unusedColor)
   const [sprintDays, setSprintDays] = useState(String(project?.sprintLengthDays ?? 14))
   const [keyError, setKeyError] = useState<string | null>(null)
@@ -67,7 +61,7 @@ export function ProjectDialog({ mode, project, onClose }: Props) {
     setError(null)
     setKeyError(null)
     const days = Number(sprintDays)
-    const body = { name: name.trim(), color, sprintLengthDays: Number.isInteger(days) && days >= 1 && days <= 365 ? days : 14, ...(icon ? { icon } : {}) }
+    const body = { name: name.trim(), color, sprintLengthDays: Number.isInteger(days) && days >= 1 && days <= 365 ? days : 14, icon }
     try {
       if (mode === 'create') {
         if (!KEY_RE.test(key)) {
@@ -125,28 +119,20 @@ export function ProjectDialog({ mode, project, onClose }: Props) {
           </button>
         </div>
 
-        <div className="flex gap-3">
-          <div className="w-14 shrink-0">
-            <label htmlFor={`${titleId}-icon`} className={labelCls}>
-              {t('project.icon')}
-            </label>
-            <input id={`${titleId}-icon`} value={icon} onChange={(e) => setIcon(lastGrapheme(e.target.value))} className={`${field} w-full px-0 text-center text-[17px] leading-[20px]`} />
-          </div>
-          <div className="min-w-0 flex-1">
-            <label htmlFor={`${titleId}-name`} className={labelCls}>
-              {t('project.name')}
-            </label>
-            <input
-              id={`${titleId}-name`}
-              autoFocus
-              required
-              maxLength={80}
-              value={name}
-              placeholder={t('project.namePlaceholder')}
-              onChange={(e) => onNameChange(e.target.value)}
-              className={`${field} w-full`}
-            />
-          </div>
+        <div>
+          <label htmlFor={`${titleId}-name`} className={labelCls}>
+            {t('project.name')}
+          </label>
+          <input
+            id={`${titleId}-name`}
+            autoFocus
+            required
+            maxLength={80}
+            value={name}
+            placeholder={t('project.namePlaceholder')}
+            onChange={(e) => onNameChange(e.target.value)}
+            className={`${field} w-full`}
+          />
         </div>
 
         <div className="mt-4">
@@ -197,6 +183,32 @@ export function ProjectDialog({ mode, project, onClose }: Props) {
                   className="flex size-7 cursor-pointer items-center justify-center rounded-full transition-transform duration-150 hover:scale-110"
                 >
                   {on && <Check size={14} strokeWidth={3} className="text-white" aria-hidden />}
+                </button>
+              )
+            })}
+          </div>
+        </div>
+
+        <div className="mt-4">
+          <span id={`${titleId}-icon`} className={labelCls}>
+            {t('project.icon')}
+          </span>
+          <div role="radiogroup" aria-labelledby={`${titleId}-icon`} className="grid grid-cols-8 gap-1.5">
+            {PROJECT_ICONS.map(({ name: n, Icon }) => {
+              const on = n === icon
+              return (
+                <button
+                  key={n}
+                  type="button"
+                  role="radio"
+                  aria-checked={on}
+                  aria-label={n}
+                  title={n}
+                  onClick={() => setIcon(n)}
+                  style={on ? { color, background: `color-mix(in srgb, ${color} 14%, transparent)`, boxShadow: `inset 0 0 0 1.5px ${color}` } : undefined}
+                  className={`flex h-9 cursor-pointer items-center justify-center rounded-lg transition-colors duration-150 ${on ? '' : 'text-muted hover:bg-hover hover:text-fg'}`}
+                >
+                  <Icon size={17} strokeWidth={2} aria-hidden />
                 </button>
               )
             })}

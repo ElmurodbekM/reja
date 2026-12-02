@@ -66,3 +66,24 @@ test('Today: empty state, create project, grouped tasks, complete from circle', 
   const done = await apiJSON<Task>(page.request, 'GET', '/tasks/ELM-2')
   expect(done.status).toBe('done')
 })
+
+test('Today: a failed completion rolls back and shows an error', async ({ page }) => {
+  const project = await apiJSON<Project>(page.request, 'POST', '/projects', { key: 'TDF', name: 'Today failure' })
+  await apiJSON<Task>(page.request, 'POST', `/projects/${project.id}/tasks`, { title: 'Will not complete', dueDate: localToday() })
+
+  await page.route('**/api/v1/tasks/*', (route) =>
+    route.request().method() === 'PATCH'
+      ? route.fulfill({ status: 500, contentType: 'application/json', body: '{"error":{"code":"internal","message":"boom"}}' })
+      : route.fallback(),
+  )
+  await page.goto('/')
+  const dueToday = page.getByRole('main').getByRole('region', { name: en['today.dueToday'] })
+  const row = dueToday.locator('[data-task-row="TDF-1"]')
+  await expect(row).toBeVisible()
+  await row.getByRole('button', { name: en['task.markDone'] }).click()
+
+  await expect(page.getByText(en['app.error'])).toBeVisible()
+  await expect(row).toBeVisible()
+  await expect(row.getByRole('button', { name: en['task.markDone'] })).toBeVisible()
+  expect((await apiJSON<Task>(page.request, 'GET', '/tasks/TDF-1')).status).toBe('backlog')
+})

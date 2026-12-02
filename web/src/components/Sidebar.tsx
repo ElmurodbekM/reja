@@ -4,6 +4,7 @@ import { NavLink } from 'react-router'
 import { useProjects, useTasks, useToday } from '../api/hooks'
 import type { Project } from '../api/types'
 import { useT } from '../i18n'
+import { projectIcon } from '../lib/projectIcons'
 import { useProjectDialog } from './ProjectDialog'
 
 const item =
@@ -32,10 +33,11 @@ function ProjectItem({ project, onNavigate }: { project: Project; onNavigate?: (
   const openDialog = useProjectDialog()
   const { data: tasks } = useTasks(project.id)
   const open = tasks?.filter((x) => x.status !== 'done').length
+  const Icon = projectIcon(project.icon)
   return (
     <div className="group/row relative">
       <NavItem to={`/p/${project.key}/board`} onNavigate={onNavigate}>
-        <span className="size-[9px] shrink-0 rounded-[3px]" style={{ background: project.color }} aria-hidden />
+        <Icon size={15} strokeWidth={2.25} className="shrink-0" style={{ color: project.color }} aria-hidden />
         <span className="truncate">{project.name}</span>
         <span className="ml-auto transition-opacity group-hover/row:opacity-0 group-has-[button:focus-visible]/row:opacity-0">
           <Count n={open} label={open ? t('nav.openCount', { n: open }) : undefined} />

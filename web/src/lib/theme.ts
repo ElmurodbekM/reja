@@ -1,3 +1,5 @@
+import { useSyncExternalStore } from 'react'
+
 export type ThemeChoice = 'system' | 'light' | 'dark'
 
 const STORAGE_KEY = 'reja.theme'
@@ -36,4 +38,16 @@ export function applyTheme(choice: ThemeChoice): void {
   } else {
     setDark(choice === 'dark')
   }
+}
+
+/** The theme actually applied ('light' | 'dark'), tracking changes to <html data-theme>. */
+export function useResolvedTheme(): 'light' | 'dark' {
+  return useSyncExternalStore(
+    (cb) => {
+      const obs = new MutationObserver(cb)
+      obs.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
+      return () => obs.disconnect()
+    },
+    () => (document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light'),
+  )
 }

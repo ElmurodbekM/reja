@@ -80,7 +80,50 @@ export type TaskCreate = { projectId: number; title: string; description?: strin
 export const useCreateTask = () => useWorkMutation(({ projectId, ...b }: TaskCreate) => api<Task>('POST', `/projects/${projectId}/tasks`, b))
 
 export type TaskPatch = { id: number } & Partial<Pick<Task, 'title' | 'description' | 'status' | 'priority' | 'dueDate' | 'sprintId' | 'labelIds'>>
-export const useUpdateTask = () => useWorkMutation(({ id, ...b }: TaskPatch) => api<Task>('PATCH', `/tasks/${id}`, b))
+
+// Caches that hold copies of a task and get the optimistic patch.
+const TASK_CACHES = ['today', 'tasks', 'board', 'task'] as const
+
+/** Returns `data` with the task `id` merged with `patch`, wherever it appears (list, grouped, board or detail). */
+export function patchTaskIn<T>(data: T, id: number, patch: Partial<Task>): T {
+  if (!data || typeof data !== 'object') return data
+  if (Array.isArray(data)) {
+    const i = data.findIndex((x) => x && typeof x === 'object' && (x as Task).id === id)
+    if (i < 0) return data
+    const out = [...data]
+    out[i] = { ...data[i], ...patch }
+    return out as T
+  }
+  const obj = data as Record<string, unknown>
+  if (obj.id === id && 'key' in obj && 'status' in obj) return { ...obj, ...patch } as T
+  let changed = false
+  const out: Record<string, unknown> = {}
+  for (const [k, v] of Object.entries(obj)) {
+    out[k] = Array.isArray(v) ? patchTaskIn(v, id, patch) : v
+    if (out[k] !== v) changed = true
+  }
+  return (changed ? out : data) as T
+}
+
+/**
+ * PATCH a task with an optimistic cache update: every cached copy changes at once,
+ * the snapshot is restored on error, and caches are refetched when it settles
+ * (the mutation stays pending until the refetch lands, so the UI never flashes back).
+ */
+export function useUpdateTask() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, ...b }: TaskPatch) => api<Task>('PATCH', `/tasks/${id}`, b),
+    onMutate: async ({ id, ...patch }) => {
+      await Promise.all(TASK_CACHES.map((k) => qc.cancelQueries({ queryKey: [k] })))
+      const snapshot = TASK_CACHES.flatMap((k) => qc.getQueriesData({ queryKey: [k] }))
+      for (const k of TASK_CACHES) qc.setQueriesData({ queryKey: [k] }, (d: unknown) => patchTaskIn(d, id, patch))
+      return { snapshot }
+    },
+    onError: (_e, _v, ctx) => ctx?.snapshot.forEach(([key, data]) => qc.setQueryData(key, data)),
+    onSettled: () => Promise.all(['tasks', 'task', 'board', 'today', 'sprints', 'projects'].map((k) => qc.invalidateQueries({ queryKey: [k] }))),
+  })
+}
 
 export type TaskMove = { id: number; status?: Task['status']; sprintId?: number | null; beforeId?: number; afterId?: number }
 export const useMoveTask = () => useWorkMutation(({ id, ...b }: TaskMove) => api<Task>('POST', `/tasks/${id}/move`, b))

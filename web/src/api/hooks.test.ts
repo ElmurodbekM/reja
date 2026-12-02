@@ -1,0 +1,25 @@
+import { describe, expect, it } from 'vitest'
+import { patchTaskIn } from './hooks'
+import type { Task } from './types'
+
+const task = (id: number, status: Task['status'] = 'todo') => ({ id, key: `ELM-${id}`, status }) as Task
+
+describe('patchTaskIn', () => {
+  it('patches a task inside Today groups and leaves others untouched', () => {
+    const today = { overdue: [task(1)], dueToday: [task(2), task(3)], inProgress: [] }
+    const out = patchTaskIn(today, 2, { status: 'done' })
+    expect(out.dueToday[0].status).toBe('done')
+    expect(out.dueToday[1]).toBe(today.dueToday[1])
+    expect(out.overdue).toBe(today.overdue)
+  })
+  it('patches lists, board data and a task detail', () => {
+    expect(patchTaskIn([task(1), task(2)], 1, { status: 'done' })[0].status).toBe('done')
+    expect(patchTaskIn({ sprint: null, tasks: [task(5)] }, 5, { priority: 3 }).tasks[0].priority).toBe(3)
+    expect(patchTaskIn(task(7), 7, { title: 'x' }).title).toBe('x')
+  })
+  it('returns the same object when the task is absent', () => {
+    const data = { overdue: [task(1)], dueToday: [], inProgress: [] }
+    expect(patchTaskIn(data, 99, { status: 'done' })).toBe(data)
+    expect(patchTaskIn(undefined, 1, { status: 'done' })).toBeUndefined()
+  })
+})
