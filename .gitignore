@@ -1,1 +1,7 @@
 /.superpowers/
+/data/
+/web/node_modules/
+/web/dist/
+/dist/
+/web/test-results/
+/web/playwright-report/
