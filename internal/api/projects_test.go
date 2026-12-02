@@ -2,6 +2,7 @@ package api
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 )
 
@@ -27,7 +28,7 @@ func createProject(t *testing.T, c *client, body map[string]any) projectResp {
 func TestCreateProjectDefaults(t *testing.T) {
 	c := newClient(t)
 	p := createProject(t, c, map[string]any{"key": "ELM", "name": "ELMIX"})
-	if p.ID == 0 || p.Key != "ELM" || p.Name != "ELMIX" || p.Icon != "📁" || p.Color != "#8b5cf6" ||
+	if p.ID == 0 || p.Key != "ELM" || p.Name != "ELMIX" || p.Icon != "folder" || p.Color != "#8b5cf6" ||
 		p.SprintLengthDays != 14 || p.Archived || p.NextNumber != 1 || p.CreatedAt == "" {
 		t.Fatalf("unexpected project: %+v", p)
 	}
@@ -65,6 +66,29 @@ func TestProjectFieldValidation(t *testing.T) {
 	}
 }
 
+func TestProjectIconValidation(t *testing.T) {
+	c := newClient(t)
+	// Icons are lucide icon names (kebab-case), never emoji or free text.
+	badIcons := []string{"", "Folder", "folder icon", "caf\u00e9", "a_b", strings.Repeat("a", 33)}
+	for _, icon := range badIcons {
+		r := c.do("POST", "/projects", map[string]any{"key": "AA", "name": "A", "icon": icon})
+		if r.StatusCode != 400 || decode[errBody](t, r).Error.Code != "validation" {
+			t.Errorf("create icon %q: want 400 validation, got %d", icon, r.StatusCode)
+		}
+	}
+	p := createProject(t, c, map[string]any{"key": "AA", "name": "A", "icon": "gamepad-2"})
+	if p.Icon != "gamepad-2" {
+		t.Fatalf("icon: %q", p.Icon)
+	}
+	path := fmt.Sprintf("/projects/%d", p.ID)
+	for _, icon := range badIcons {
+		r := c.do("PATCH", path, map[string]any{"icon": icon})
+		if r.StatusCode != 400 || decode[errBody](t, r).Error.Code != "validation" {
+			t.Errorf("patch icon %q: want 400 validation, got %d", icon, r.StatusCode)
+		}
+	}
+}
+
 func TestProjectKeyUnique(t *testing.T) {
 	c := newClient(t)
 	createProject(t, c, map[string]any{"key": "ELM", "name": "A"})
@@ -87,12 +111,12 @@ func TestProjectPatch(t *testing.T) {
 	c := newClient(t)
 	p := createProject(t, c, map[string]any{"key": "ELM", "name": "A"})
 	path := fmt.Sprintf("/projects/%d", p.ID)
-	r := c.do("PATCH", path, map[string]any{"name": "B", "icon": "🚀", "color": "#00ff00", "sprintLengthDays": 7})
+	r := c.do("PATCH", path, map[string]any{"name": "B", "icon": "rocket", "color": "#00ff00", "sprintLengthDays": 7})
 	if r.StatusCode != 200 {
 		t.Fatalf("patch: %d", r.StatusCode)
 	}
 	got := decode[projectResp](t, r)
-	if got.Name != "B" || got.Icon != "🚀" || got.Color != "#00ff00" || got.SprintLengthDays != 7 || got.Key != "ELM" {
+	if got.Name != "B" || got.Icon != "rocket" || got.Color != "#00ff00" || got.SprintLengthDays != 7 || got.Key != "ELM" {
 		t.Fatalf("unexpected: %+v", got)
 	}
 	if r := c.do("PATCH", "/projects/9999", map[string]any{"name": "x"}); r.StatusCode != 404 {

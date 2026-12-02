@@ -103,6 +103,7 @@ func TestImportRejectsInvalidValues(t *testing.T) {
 		"dueDate":  func(d map[string]any) { d["tasks"].([]any)[0].(map[string]any)["dueDate"] = "tomorrow" },
 		"sprint":   func(d map[string]any) { d["sprints"].([]any)[0].(map[string]any)["state"] = "bogus" },
 		"label":    func(d map[string]any) { d["tasks"].([]any)[0].(map[string]any)["labelIds"] = []int{12345} },
+		"icon":     func(d map[string]any) { d["projects"].([]any)[0].(map[string]any)["icon"] = "caf\u00e9" },
 	} {
 		doc := exportOf(t, b)
 		mutate(doc)

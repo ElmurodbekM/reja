@@ -14,8 +14,10 @@ import (
 	"github.com/go-chi/chi/v5"
 )
 
+const iconMsg = "icon must be a lucide icon name (a-z, 0-9, -; 1-32 chars)"
+
 const (
-	defaultIcon       = "📁"
+	defaultIcon       = "folder"
 	defaultColor      = "#8b5cf6"
 	defaultSprintDays = 14
 )
@@ -23,6 +25,8 @@ const (
 var (
 	projectKeyRe = regexp.MustCompile(`^[A-Z]{2,5}$`)
 	colorRe      = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
+	// Project icons are lucide icon names in kebab-case (no emoji).
+	iconRe = regexp.MustCompile(`^[a-z0-9-]{1,32}$`)
 )
 
 type projectJSON struct {
@@ -122,6 +126,10 @@ func (s *server) createProject(w http.ResponseWriter, r *http.Request) {
 	if b.SprintLengthDays != nil {
 		days = *b.SprintLengthDays
 	}
+	if !iconRe.MatchString(icon) {
+		writeError(w, http.StatusBadRequest, "validation", iconMsg)
+		return
+	}
 	if !colorRe.MatchString(color) {
 		writeError(w, http.StatusBadRequest, "validation", "color must look like #rrggbb")
 		return
@@ -176,6 +184,10 @@ func (s *server) patchProject(w http.ResponseWriter, r *http.Request) {
 		arg.Name = name
 	}
 	if b.Icon != nil {
+		if !iconRe.MatchString(*b.Icon) {
+			writeError(w, http.StatusBadRequest, "validation", iconMsg)
+			return
+		}
 		arg.Icon = *b.Icon
 	}
 	if b.Color != nil {

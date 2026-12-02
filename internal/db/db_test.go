@@ -125,3 +125,30 @@ func TestOpenCreatesFile(t *testing.T) {
 		t.Errorf("migrations not applied: %v", err)
 	}
 }
+
+func TestMigrationResetsNonNameIcons(t *testing.T) {
+	d := mustMemory(t)
+	// Re-run 0002 over rows written as if by an older build.
+	if _, err := d.Exec(`DELETE FROM schema_migrations WHERE version = 2`); err != nil {
+		t.Fatal(err)
+	}
+	icons := map[string]string{"AA": "caf\u00e9", "BB": "", "CC": "rocket", "DD": "gamepad-2", "EE": "Folder", "FF": "a b"}
+	for key, icon := range icons {
+		if _, err := d.Exec(`INSERT INTO projects (key, name, icon, color, created_at) VALUES (?, 'x', ?, '#8b5cf6', '2026-12-02T00:00:00Z')`, key, icon); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := Migrate(d); err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]string{"AA": "folder", "BB": "folder", "CC": "rocket", "DD": "gamepad-2", "EE": "folder", "FF": "folder"}
+	for key, w := range want {
+		var got string
+		if err := d.QueryRow(`SELECT icon FROM projects WHERE key = ?`, key).Scan(&got); err != nil {
+			t.Fatal(err)
+		}
+		if got != w {
+			t.Errorf("%s: icon %q, want %q", key, got, w)
+		}
+	}
+}

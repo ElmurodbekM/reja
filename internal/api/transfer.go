@@ -261,6 +261,9 @@ func replaceAll(ctx context.Context, tx *sql.Tx, doc *exportDoc) error {
 		if p.Color != "" && !colorRe.MatchString(p.Color) {
 			return reject("project", p.ID, validationError("invalid color"))
 		}
+		if !iconRe.MatchString(p.Icon) {
+			return reject("project", p.ID, validationError("invalid icon"))
+		}
 		if !validSprintDays(p.SprintLengthDays) || p.NextNumber < 1 {
 			return reject("project", p.ID, validationError("invalid sprintLengthDays or nextNumber"))
 		}
