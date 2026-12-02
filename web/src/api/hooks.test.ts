@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applySubtaskPatch, patchTaskIn } from './hooks'
+import { applyMove, applySubtaskPatch, patchTaskIn } from './hooks'
 import type { Subtask, Task } from './types'
 
 const task = (id: number, status: Task['status'] = 'todo') => ({ id, key: `ELM-${id}`, status }) as Task
@@ -50,5 +50,27 @@ describe('applySubtaskPatch', () => {
   })
   it('returns the list unchanged for an unknown id', () => {
     expect(applySubtaskPatch(list, { id: 9, done: true })).toBe(list)
+  })
+})
+
+describe('applyMove', () => {
+  const list = () => [task(1), task(2), task(3), task(4)]
+  const ids = (l: { id: number }[]) => l.map((x) => x.id)
+
+  it('places the task right after beforeId', () => {
+    expect(ids(applyMove(list(), { id: 4, beforeId: 1, afterId: 2 }))).toEqual([1, 4, 2, 3])
+    expect(ids(applyMove(list(), { id: 1, beforeId: 3 }))).toEqual([2, 3, 1, 4])
+  })
+  it('places the task right before afterId when it is the first in its column', () => {
+    expect(ids(applyMove(list(), { id: 3, afterId: 1 }))).toEqual([3, 1, 2, 4])
+  })
+  it('changes status (and sprint) and keeps the position when there are no neighbors', () => {
+    const out = applyMove(list(), { id: 2, status: 'in_progress', sprintId: 9 })
+    expect(ids(out)).toEqual([1, 2, 3, 4])
+    expect(out[1]).toMatchObject({ status: 'in_progress', sprintId: 9 })
+  })
+  it('returns the same list for an unknown task', () => {
+    const l = list()
+    expect(applyMove(l, { id: 99, beforeId: 1 })).toBe(l)
   })
 })

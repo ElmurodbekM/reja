@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { addDays, dueLabel, localToday, longDate } from './dates'
+import { addDays, dateRange, dueLabel, localToday, longDate } from './dates'
 
 describe('dates', () => {
   beforeEach(() => {
@@ -38,5 +38,17 @@ describe('longDate', () => {
   it('formats weekday, day and month with a capital letter', () => {
     expect(longDate('2026-12-02', 'en')).toBe('Wednesday, December 2')
     expect(longDate('2026-12-02', 'ru')).toBe('Среда, 2 декабря')
+  })
+})
+
+describe('dateRange', () => {
+  it('formats a short day–month range', () => {
+    // ICU puts thin spaces around the dash; compare with plain spaces.
+    const plain = (s: string) => s.replace(/\s/g, ' ')
+    expect(plain(dateRange('2026-11-25', '2026-12-08', 'en'))).toBe('Nov 25 – Dec 8')
+    expect(plain(dateRange('2026-11-25', '2026-12-08', 'ru'))).toBe('25 нояб. – 8 дек.')
+  })
+  it('shows only the start when there is no end', () => {
+    expect(dateRange('2026-11-25', null, 'en')).toBe('Nov 25')
   })
 })

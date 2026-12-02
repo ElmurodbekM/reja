@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { api } from './client'
 import { localToday } from '../lib/dates'
+import { toQuery } from '../lib/filters'
 import type { AuthState, BoardData, Label, Project, Sprint, Subtask, Task, TaskDetail, TaskFilters, TodayData } from './types'
 
 export const keys = {
@@ -31,9 +32,7 @@ export const useBoard = (id: number) =>
   useQuery({ queryKey: keys.board(id), queryFn: () => api<BoardData>('GET', `/projects/${id}/board`), enabled: id > 0 })
 
 export function useTasks(id: number, filters: TaskFilters = {}) {
-  const qs = new URLSearchParams()
-  for (const [k, v] of Object.entries(filters)) if (v !== undefined) qs.set(k, String(v))
-  const q = qs.toString()
+  const q = toQuery(filters)
   return useQuery({
     queryKey: keys.tasks(id, filters),
     queryFn: () => api<Task[]>('GET', `/projects/${id}/tasks${q ? `?${q}` : ''}`),
@@ -133,7 +132,56 @@ export function useUpdateTask() {
 }
 
 export type TaskMove = { id: number; status?: Task['status']; sprintId?: number | null; beforeId?: number; afterId?: number }
-export const useMoveTask = () => useWorkMutation(({ id, ...b }: TaskMove) => api<Task>('POST', `/tasks/${id}/move`, b))
+
+/**
+ * Applies a move to a rank-ordered task list: the task takes the new status/sprint and lands
+ * right after `beforeId` (or right before `afterId`); without neighbors it keeps its place.
+ * Board columns are status-filtered views of this one list, so their order stays consistent.
+ */
+export function applyMove(list: Task[], { id, beforeId, afterId, ...patch }: TaskMove): Task[] {
+  const from = list.findIndex((t) => t.id === id)
+  if (from < 0) return list
+  const out = [...list]
+  const [moved] = out.splice(from, 1)
+  const item = { ...moved, ...patch }
+  const anchor = beforeId ?? afterId
+  const at = anchor === undefined ? -1 : out.findIndex((t) => t.id === anchor)
+  if (at < 0) out.splice(from, 0, item)
+  else out.splice(beforeId !== undefined ? at + 1 : at, 0, item)
+  return out
+}
+
+const MOVE_KEY = ['moveTask'] as const
+
+/**
+ * Moves a task (status, sprint, position) optimistically: board data is reordered and every
+ * other cached copy patched at once; the snapshot is restored on error. Moves run one at a
+ * time in order, and caches are refetched only after the last queued move settles, so a
+ * refetch never briefly undoes a move that is still waiting.
+ */
+export function useMoveTask() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationKey: MOVE_KEY,
+    scope: { id: 'moveTask' },
+    mutationFn: ({ id, ...b }: TaskMove) => api<Task>('POST', `/tasks/${id}/move`, b),
+    onMutate: async (move) => {
+      await Promise.all(TASK_CACHES.map((k) => qc.cancelQueries({ queryKey: [k] })))
+      const snapshot = TASK_CACHES.flatMap((k) => qc.getQueriesData({ queryKey: [k] }))
+      const patch: Partial<Task> = {}
+      if (move.status !== undefined) patch.status = move.status
+      if (move.sprintId !== undefined) patch.sprintId = move.sprintId
+      qc.setQueriesData<BoardData>({ queryKey: ['board'] }, (d) => (d ? { ...d, tasks: applyMove(d.tasks, move) } : d))
+      for (const k of ['today', 'tasks', 'task'] as const) qc.setQueriesData({ queryKey: [k] }, (d: unknown) => patchTaskIn(d, move.id, patch))
+      return { snapshot }
+    },
+    onError: (_e, _v, ctx) => ctx?.snapshot.forEach(([key, data]) => qc.setQueryData(key, data)),
+    onSettled: () => {
+      if (qc.isMutating({ mutationKey: MOVE_KEY }) > 1) return
+      return Promise.all(['tasks', 'task', 'board', 'today', 'sprints', 'projects'].map((k) => qc.invalidateQueries({ queryKey: [k] })))
+    },
+  })
+}
 
 export const useDeleteTask = () => useWorkMutation((id: number) => api<void>('DELETE', `/tasks/${id}`))
 

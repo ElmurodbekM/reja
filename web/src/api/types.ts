@@ -11,7 +11,7 @@ export type TodayData = { overdue: Task[]; dueToday: Task[]; inProgress: Task[] 
 export type BoardData = { sprint: Sprint | null; tasks: Task[] }
 export type TaskFilters = {
   status?: Status
-  priority?: number
+  priority?: 0 | 1 | 2 | 3 | 4
   label?: number
   sprint?: number | 'backlog' | 'active'
   sort?: 'rank' | 'priority' | 'due' | 'created' | 'updated'

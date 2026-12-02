@@ -1,6 +1,6 @@
 import { Pencil, Plus, Settings, Sun } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { NavLink } from 'react-router'
+import { NavLink, useLocation } from 'react-router'
 import { useProjects, useTasks, useToday } from '../api/hooks'
 import type { Project } from '../api/types'
 import { useT } from '../i18n'
@@ -20,9 +20,9 @@ function Count({ n, label }: { n: number | undefined; label?: string }) {
   )
 }
 
-function NavItem({ to, end, children, onNavigate }: { to: string; end?: boolean; children: ReactNode; onNavigate?: () => void }) {
+function NavItem({ to, end, active, children, onNavigate }: { to: string; end?: boolean; active?: boolean; children: ReactNode; onNavigate?: () => void }) {
   return (
-    <NavLink to={to} end={end} onClick={onNavigate} className={({ isActive }) => `${item} ${isActive ? itemActive : ''}`}>
+    <NavLink to={to} end={end} onClick={onNavigate} className={({ isActive }) => `${item} ${(active ?? isActive) ? itemActive : ''}`}>
       {children}
     </NavLink>
   )
@@ -34,9 +34,12 @@ function ProjectItem({ project, onNavigate }: { project: Project; onNavigate?: (
   const { data: tasks } = useTasks(project.id)
   const open = tasks?.filter((x) => x.status !== 'done').length
   const Icon = projectIcon(project.icon)
+  // Any tab of the project (board, backlog, all tasks) marks it active.
+  const { pathname } = useLocation()
+  const active = pathname.toUpperCase().startsWith(`/P/${project.key}/`)
   return (
     <div className="group/row relative">
-      <NavItem to={`/p/${project.key}/board`} onNavigate={onNavigate}>
+      <NavItem to={`/p/${project.key}/board`} active={active} onNavigate={onNavigate}>
         <Icon size={15} strokeWidth={2.25} className="shrink-0" style={{ color: project.color }} aria-hidden />
         <span className="truncate">{project.name}</span>
         <span className="ml-auto transition-opacity group-hover/row:opacity-0 group-has-[button:focus-visible]/row:opacity-0">
