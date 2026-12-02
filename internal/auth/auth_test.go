@@ -3,6 +3,7 @@ package auth
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -81,5 +82,19 @@ func TestDropSessionsKeep(t *testing.T) {
 	}
 	if ok, _ := s.Valid(ctx, a); ok {
 		t.Fatal("session survived full drop")
+	}
+}
+
+func TestPasswordLengthLimits(t *testing.T) {
+	ctx := context.Background()
+	s := newService(t)
+	if err := s.SetPassword(ctx, strings.Repeat("a", 73)); !errors.Is(err, ErrPasswordTooLong) {
+		t.Fatalf("73 bytes: err = %v", err)
+	}
+	if err := s.SetPassword(ctx, strings.Repeat("a", 72)); err != nil {
+		t.Fatalf("72 bytes: %v", err)
+	}
+	if ok, _ := s.Check(ctx, strings.Repeat("a", 72)); !ok {
+		t.Fatal("72-byte password rejected")
 	}
 }

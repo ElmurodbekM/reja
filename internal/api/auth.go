@@ -1,6 +1,7 @@
 package api
 
 import (
+	"errors"
 	"net/http"
 	"sync"
 	"time"
@@ -83,11 +84,7 @@ func (s *server) authSetup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := s.Auth.SetPassword(r.Context(), b.Password); err != nil {
-		if err == auth.ErrWeakPassword {
-			writeError(w, http.StatusBadRequest, "validation", err.Error())
-		} else {
-			writeError(w, http.StatusInternalServerError, "internal", "could not set password")
-		}
+		writeSetPasswordError(w, err)
 		return
 	}
 	if s.startSession(w, r) {
@@ -151,11 +148,7 @@ func (s *server) authPassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := s.Auth.SetPassword(r.Context(), b.New); err != nil {
-		if err == auth.ErrWeakPassword {
-			writeError(w, http.StatusBadRequest, "validation", err.Error())
-		} else {
-			writeError(w, http.StatusInternalServerError, "internal", "could not set password")
-		}
+		writeSetPasswordError(w, err)
 		return
 	}
 	if err := s.Auth.DropSessions(r.Context(), s.sessionToken(r)); err != nil {
@@ -163,4 +156,12 @@ func (s *server) authPassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func writeSetPasswordError(w http.ResponseWriter, err error) {
+	if errors.Is(err, auth.ErrWeakPassword) || errors.Is(err, auth.ErrPasswordTooLong) {
+		writeError(w, http.StatusBadRequest, "validation", err.Error())
+		return
+	}
+	writeError(w, http.StatusInternalServerError, "internal", "could not set password")
 }

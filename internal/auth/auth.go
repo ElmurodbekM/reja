@@ -19,12 +19,16 @@ import (
 const (
 	passwordKey   = "password_hash"
 	minPassword   = 8
+	maxPassword   = 72
 	SessionTTL    = 30 * 24 * time.Hour
 	sessionFormat = time.RFC3339
 )
 
 // ErrWeakPassword is returned when a password is shorter than 8 bytes.
 var ErrWeakPassword = errors.New("password must be at least 8 characters")
+
+// ErrPasswordTooLong is returned when a password exceeds bcrypt's 72-byte limit.
+var ErrPasswordTooLong = errors.New("password must be at most 72 bytes")
 
 // Service manages the password and sessions.
 type Service struct {
@@ -57,6 +61,9 @@ func (s *Service) NeedsSetup(ctx context.Context) (bool, error) {
 func (s *Service) SetPassword(ctx context.Context, pw string) error {
 	if len(pw) < minPassword {
 		return ErrWeakPassword
+	}
+	if len(pw) > maxPassword {
+		return ErrPasswordTooLong
 	}
 	h, err := bcrypt.GenerateFromPassword([]byte(pw), bcrypt.DefaultCost)
 	if err != nil {

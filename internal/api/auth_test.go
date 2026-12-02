@@ -125,3 +125,38 @@ func TestChangePasswordDropsOtherSessions(t *testing.T) {
 	expectStatus(t, a.do("GET", "/projects", nil), 200)
 	expectStatus(t, b.do("POST", "/auth/login", map[string]string{"password": "newpassword1"}), 204)
 }
+
+func TestSetupPasswordLengthLimit(t *testing.T) {
+	c := newAnonClient(t)
+	resp := c.do("POST", "/auth/setup", map[string]string{"password": strings.Repeat("a", 73)})
+	expectStatus(t, resp, 400)
+	if e := decode[errBody](t, resp); e.Error.Code != "validation" {
+		t.Fatalf("code = %q", e.Error.Code)
+	}
+	expectStatus(t, c.do("POST", "/auth/setup", map[string]string{"password": strings.Repeat("a", 72)}), 204)
+}
+
+func TestSessionCookieSecureFlag(t *testing.T) {
+	srv := newServer(t)
+	login := func(c *client, https bool) *http.Cookie {
+		req, _ := http.NewRequest("POST", c.base+"/auth/setup", strings.NewReader(`{"password":"password123"}`))
+		req.Header.Set("Content-Type", "application/json")
+		if https {
+			req.Header.Set("X-Forwarded-Proto", "https")
+		}
+		for _, ck := range c.send(req).Cookies() {
+			if ck.Name == "reja_session" {
+				return ck
+			}
+		}
+		t.Fatal("no session cookie")
+		return nil
+	}
+	if !login(clientFor(t, srv), true).Secure {
+		t.Fatal("cookie not Secure behind https proxy")
+	}
+	srv2 := newServer(t)
+	if login(clientFor(t, srv2), false).Secure {
+		t.Fatal("cookie Secure over plain http")
+	}
+}

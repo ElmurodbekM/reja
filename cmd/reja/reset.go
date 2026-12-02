@@ -34,6 +34,9 @@ func resetPassword(args []string, stdin *os.File, stdout io.Writer) error {
 	svc := &auth.Service{Q: dbq.New(d)}
 	ctx := context.Background()
 	if err := svc.SetPassword(ctx, pw); err != nil {
+		if errors.Is(err, auth.ErrWeakPassword) || errors.Is(err, auth.ErrPasswordTooLong) {
+			return fmt.Errorf("invalid password: %w", err)
+		}
 		return err
 	}
 	if err := svc.DropSessions(ctx, ""); err != nil {
