@@ -12,7 +12,7 @@ async function apiJSON<T>(req: APIRequestContext, method: 'GET' | 'POST' | 'PATC
   return (await res.json()) as T
 }
 
-// The e2e server is shared across spec files: this spec owns the project keys BRD, BRR and BRF.
+// The e2e server is shared across spec files: this spec owns the project keys BRD, BRR, BRB, BRX and BRF.
 async function seedProject(req: APIRequestContext, key: string, name: string, tasks: object[]): Promise<Project> {
   const project = await apiJSON<Project>(req, 'POST', '/projects', { key, name, color: '#8b5cf6', icon: 'rocket' })
   for (const t of tasks) await apiJSON<Task>(req, 'POST', `/projects/${project.id}/tasks`, t)
@@ -101,16 +101,64 @@ test('board: keyboard reorder within a column persists after reload', async ({ p
 })
 
 test('board: a failed move rolls back and shows an error', async ({ page }) => {
+  await seedProject(page.request, 'BRB', 'Rollback', [
+    { title: 'Top', status: 'todo' },
+    { title: 'Bottom', status: 'todo' },
+  ])
   await page.route('**/api/v1/tasks/*/move', (route) =>
     route.fulfill({ status: 500, contentType: 'application/json', body: '{"error":{"code":"internal","message":"boom"}}' }),
   )
-  await page.goto('/p/BRR/board')
+  await page.goto('/p/BRB/board')
   const todo = column(page, 'todo')
-  await expect.poll(() => cardKeys(todo)).toEqual(['BRR-3', 'BRR-1'])
-  await todo.locator('[data-task-card="BRR-3"]').focus()
+  await expect.poll(() => cardKeys(todo)).toEqual(['BRB-1', 'BRB-2'])
+  await todo.locator('[data-task-card="BRB-1"]').focus()
   for (const k of ['Space', 'ArrowDown', 'Space']) await press(page, k)
   await expect(page.getByText(en['app.error'])).toBeVisible()
-  await expect.poll(() => cardKeys(todo)).toEqual(['BRR-3', 'BRR-1'])
+  await expect.poll(() => cardKeys(todo)).toEqual(['BRB-1', 'BRB-2'])
+})
+
+test('board: move requests carry the target neighbors (same column down, across between two cards)', async ({ page }) => {
+  const project = await seedProject(page.request, 'BRX', 'Neighbors', [
+    { title: 'A', status: 'todo' },
+    { title: 'B', status: 'todo' },
+    { title: 'C', status: 'todo' },
+    { title: 'D', status: 'in_progress' },
+    { title: 'E', status: 'in_progress' },
+  ])
+  const board = () => apiJSON<BoardData>(page.request, 'GET', `/projects/${project.id}/board`)
+  const ids = Object.fromEntries((await board()).tasks.map((t) => [t.title, t.id]))
+  const keysIn = async (status: Task['status']) => (await board()).tasks.filter((t) => t.status === status).map((t) => t.title)
+  const bodies: unknown[] = []
+  page.on('request', (r) => r.url().endsWith('/move') && bodies.push(r.postDataJSON()))
+
+  await page.goto('/p/BRX/board')
+  const todo = column(page, 'todo')
+  const inProgress = column(page, 'in_progress')
+  await expect.poll(() => cardKeys(todo)).toEqual(['BRX-1', 'BRX-2', 'BRX-3'])
+
+  // Same column, downward: A goes below C.
+  await todo.locator('[data-task-card="BRX-1"]').focus()
+  for (const k of ['Space', 'ArrowDown', 'ArrowDown', 'Space']) await press(page, k)
+  await expect.poll(() => bodies.length).toBe(1)
+  expect(bodies[0]).toEqual({ beforeId: ids.C })
+  await expect.poll(() => keysIn('todo')).toEqual(['B', 'C', 'A'])
+
+  // Across, dropped between D and E.
+  const card = todo.locator('[data-task-card="BRX-3"]')
+  const a = (await card.boundingBox())!
+  const e = (await inProgress.locator('[data-task-card="BRX-5"]').boundingBox())!
+  await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(a.x + a.width / 2 + 10, a.y + a.height / 2, { steps: 4 })
+  await page.mouse.move(e.x + e.width / 2, e.y + 4, { steps: 12 })
+  await page.waitForTimeout(250)
+  await page.mouse.up()
+  await expect.poll(() => bodies.length).toBe(2)
+  expect(bodies[1]).toEqual({ status: 'in_progress', beforeId: ids.D, afterId: ids.E })
+  await expect.poll(() => keysIn('in_progress')).toEqual(['D', 'C', 'E'])
+  await page.reload()
+  await expect.poll(() => cardKeys(column(page, 'in_progress'))).toEqual(['BRX-4', 'BRX-3', 'BRX-5'])
+  await expect.poll(() => cardKeys(column(page, 'todo'))).toEqual(['BRX-2', 'BRX-1'])
 })
 
 test('All tasks: filter by priority lives in the URL', async ({ page }) => {

@@ -1,5 +1,7 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
+import { toast } from 'sonner'
 import { api } from './client'
+import { getLang, translate } from '../i18n'
 import { localToday } from '../lib/dates'
 import { toQuery } from '../lib/filters'
 import type { AuthState, BoardData, Label, Project, Sprint, Subtask, Task, TaskDetail, TaskFilters, TodayData } from './types'
@@ -155,7 +157,7 @@ const MOVE_KEY = ['moveTask'] as const
 
 /**
  * Moves a task (status, sprint, position) optimistically: board data is reordered and every
- * other cached copy patched at once; the snapshot is restored on error. Moves run one at a
+ * other cached copy patched at once; on error the snapshot is restored and an error toast shown. Moves run one at a
  * time in order, and caches are refetched only after the last queued move settles, so a
  * refetch never briefly undoes a move that is still waiting.
  */
@@ -175,7 +177,12 @@ export function useMoveTask() {
       for (const k of ['today', 'tasks', 'task'] as const) qc.setQueriesData({ queryKey: [k] }, (d: unknown) => patchTaskIn(d, move.id, patch))
       return { snapshot }
     },
-    onError: (_e, _v, ctx) => ctx?.snapshot.forEach(([key, data]) => qc.setQueryData(key, data)),
+    // Mutation-level, not per-mutate: TanStack only runs mutate() callbacks for an observer's
+    // latest call, so a failing earlier move of a quick sequence would roll back silently.
+    onError: (_e, _v, ctx) => {
+      ctx?.snapshot.forEach(([key, data]) => qc.setQueryData(key, data))
+      toast.error(translate(getLang(), 'app.error'))
+    },
     onSettled: () => {
       if (qc.isMutating({ mutationKey: MOVE_KEY }) > 1) return
       return Promise.all(['tasks', 'task', 'board', 'today', 'sprints', 'projects'].map((k) => qc.invalidateQueries({ queryKey: [k] })))

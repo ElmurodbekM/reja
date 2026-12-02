@@ -16,32 +16,16 @@ import {
   type KeyboardCoordinateGetter,
   type UniqueIdentifier,
 } from '@dnd-kit/core'
-import { arrayMove, SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy } from '@dnd-kit/sortable'
+import { SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { useSearchParams } from 'react-router'
-import { toast } from 'sonner'
 import { useLabels, useMoveTask } from '../api/hooks'
 import type { Label, Project, Sprint, Status, Task } from '../api/types'
 import { useT, type TKey } from '../i18n'
+import { containerOf, dropMove, isStatus, toColumns, type Columns } from '../lib/boardDrop'
 import { STATUSES } from '../lib/filters'
 import { StatusCircle } from './StatusCircle'
 import { TaskCard, TaskCardBody } from './TaskCard'
-
-type Columns = Record<Status, number[]>
-
-/** Splits rank-ordered tasks into per-status id lists (each keeps rank order). */
-function toColumns(tasks: Task[]): Columns {
-  const cols: Columns = { backlog: [], todo: [], in_progress: [], done: [] }
-  for (const t of tasks) cols[t.status].push(t.id)
-  return cols
-}
-
-const isStatus = (id: UniqueIdentifier): id is Status => (STATUSES as UniqueIdentifier[]).includes(id)
-
-function containerOf(cols: Columns, id: UniqueIdentifier): Status | undefined {
-  if (isStatus(id)) return id
-  return STATUSES.find((s) => cols[s].includes(id as number))
-}
 
 type Drag = {
   items: Columns
@@ -200,28 +184,11 @@ export function Board({ tasks, sprint, project }: Props) {
 
   function onDragEnd({ active, over }: DragEndEvent) {
     setTimeout(() => (suppressClick.current = false))
-    const d = drag
-    const to = over && d ? containerOf(d.items, over.id) : undefined
-    if (!d || !over || !to) return setDrag(null)
-    const id = active.id as number
-    let list = d.items[to]
-    const from = list.indexOf(id)
-    const overIndex = isStatus(over.id) ? from : list.indexOf(over.id as number)
-    if (overIndex >= 0 && overIndex !== from) list = arrayMove(list, from, overIndex)
-    const index = list.indexOf(id)
-    if (to === d.origin.status && index === d.origin.index) return setDrag(null)
-
-    setDrag({ ...d, activeId: null, items: { ...d.items, [to]: list } })
-    const task = byId.get(id)
-    move.mutate(
-      {
-        id,
-        ...(task?.status !== to ? { status: to } : {}),
-        ...(index > 0 ? { beforeId: list[index - 1] } : {}),
-        ...(index < list.length - 1 ? { afterId: list[index + 1] } : {}),
-      },
-      { onError: () => toast.error(t('app.error')) },
-    )
+    const drop = drag && over ? dropMove(drag.items, active.id as number, over.id, drag.origin) : null
+    if (!drag || !drop) return setDrag(null)
+    const { to, list, ...rest } = drop
+    setDrag({ ...drag, activeId: null, items: { ...drag.items, [to]: list } })
+    move.mutate({ id: active.id as number, ...rest })
   }
 
   function onDragCancel() {
