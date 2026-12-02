@@ -37,12 +37,39 @@ func TestManyInsertsSameGap(t *testing.T) {
 }
 
 func TestManyAppends(t *testing.T) {
-	last := First
+	last := Between("", "")
+	maxLen := len(last)
 	for i := 0; i < 1000; i++ {
 		got := Between(last, "")
 		if got <= last {
 			t.Fatalf("append %d: %q not after %q", i, got, last)
 		}
+		if got[len(got)-1] == '0' {
+			t.Fatalf("trailing zero: %q", got)
+		}
 		last = got
+		maxLen = max(maxLen, len(got))
+	}
+	if maxLen > 20 {
+		t.Fatalf("max length %d > 20", maxLen)
+	}
+}
+
+func TestManyPrepends(t *testing.T) {
+	first := Between("", "")
+	maxLen := len(first)
+	for i := 0; i < 1000; i++ {
+		got := Between("", first)
+		if got == "" || got >= first {
+			t.Fatalf("prepend %d: %q not before %q", i, got, first)
+		}
+		if got[len(got)-1] == '0' {
+			t.Fatalf("trailing zero: %q", got)
+		}
+		first = got
+		maxLen = max(maxLen, len(got))
+	}
+	if maxLen > 20 {
+		t.Fatalf("max length %d > 20", maxLen)
 	}
 }
