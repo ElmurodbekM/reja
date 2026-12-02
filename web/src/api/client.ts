@@ -31,7 +31,7 @@ export async function api<T>(method: string, path: string, body?: unknown): Prom
   if (!res.ok) {
     const e = (data as { error?: { code?: string; message?: string } } | null)?.error
     // Auth endpoints report 401 themselves (wrong password); don't bounce those.
-    if (res.status === 401 && !path.startsWith('/auth/') && location.pathname !== '/login') {
+    if (res.status === 401 && !path.startsWith('/auth/') && !['/login', '/setup'].includes(location.pathname)) {
       location.assign('/login')
     }
     throw new ApiError(res.status, e?.code ?? 'unknown', e?.message ?? res.statusText)

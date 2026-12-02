@@ -42,7 +42,7 @@ export function AuthCard({ title, hint, button, endpoint }: Props) {
 
   return (
     <div className="flex min-h-full items-center justify-center p-4">
-      <form onSubmit={submit} className="w-full max-w-[340px] rounded-xl border border-line bg-card p-7 shadow-card">
+      <form onSubmit={submit} className="w-full max-w-[340px] rounded-card border border-line bg-card p-7 shadow-card">
         <div className="mb-5 text-center text-[26px] font-extrabold tracking-[-0.03em]">reja</div>
         <h1 className="mb-1 text-center text-base font-semibold">{t(title)}</h1>
         {hint && <p className="mb-4 text-center text-xs text-subtle">{t(hint)}</p>}
