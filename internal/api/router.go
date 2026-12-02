@@ -22,6 +22,9 @@ type Deps struct {
 	// LoginFailDelay is slept (serialized) after each wrong password to slow brute force.
 	// Production sets 1s; tests leave it zero.
 	LoginFailDelay time.Duration
+
+	// Now is the clock; nil means time.Now. Tests inject a fixed one.
+	Now func() time.Time
 }
 
 type server struct{ Deps }
@@ -62,6 +65,9 @@ func NewRouter(d Deps) http.Handler {
 			r.Delete("/sprints/{id}", s.deleteSprint)
 			r.Post("/sprints/{id}/start", s.startSprint)
 			r.Post("/sprints/{id}/complete", s.completeSprint)
+			r.Get("/today", s.today)
+			r.Get("/projects/{id}/board", s.board)
+			r.Get("/search", s.search)
 		})
 		r.NotFound(func(w http.ResponseWriter, _ *http.Request) {
 			writeError(w, http.StatusNotFound, "not_found", "no such endpoint")
