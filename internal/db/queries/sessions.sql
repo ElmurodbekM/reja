@@ -12,3 +12,6 @@ DELETE FROM sessions;
 
 -- name: DeleteExpiredSessions :exec
 DELETE FROM sessions WHERE expires_at < ?;
+
+-- name: DeleteSessionsExcept :exec
+DELETE FROM sessions WHERE token_hash <> ?;

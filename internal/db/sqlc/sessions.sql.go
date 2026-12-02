@@ -50,6 +50,15 @@ func (q *Queries) DeleteSession(ctx context.Context, tokenHash string) error {
 	return err
 }
 
+const deleteSessionsExcept = `-- name: DeleteSessionsExcept :exec
+DELETE FROM sessions WHERE token_hash <> ?
+`
+
+func (q *Queries) DeleteSessionsExcept(ctx context.Context, tokenHash string) error {
+	_, err := q.db.ExecContext(ctx, deleteSessionsExcept, tokenHash)
+	return err
+}
+
 const getSession = `-- name: GetSession :one
 SELECT token_hash, expires_at FROM sessions WHERE token_hash = ?
 `

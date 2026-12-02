@@ -12,8 +12,11 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/ElmurodbekM/reja/internal/api"
+	"github.com/ElmurodbekM/reja/internal/auth"
 	"github.com/ElmurodbekM/reja/internal/config"
-	"github.com/go-chi/chi/v5"
+	"github.com/ElmurodbekM/reja/internal/db"
+	dbq "github.com/ElmurodbekM/reja/internal/db/sqlc"
 )
 
 func main() {
@@ -28,8 +31,10 @@ func main() {
 			log.Fatal(err)
 		}
 	case "reset-password":
-		fmt.Fprintln(os.Stderr, "reset-password: not implemented yet")
-		os.Exit(1)
+		if err := resetPassword(args, os.Stdin, os.Stdout); err != nil {
+			fmt.Fprintln(os.Stderr, "reset-password:", err)
+			os.Exit(1)
+		}
 	default:
 		fmt.Fprintf(os.Stderr, "unknown command %q\nusage: reja [serve|reset-password] [--port N] [--data DIR]\n", cmd)
 		os.Exit(2)
@@ -45,12 +50,18 @@ func serve(args []string) error {
 		return err
 	}
 
-	r := chi.NewRouter()
-	r.Get("/healthz", func(w http.ResponseWriter, _ *http.Request) {
-		fmt.Fprint(w, "ok")
+	d, err := db.Open(cfg.DataDir)
+	if err != nil {
+		return err
+	}
+	defer d.Close()
+	q := dbq.New(d)
+	handler := api.NewRouter(api.Deps{
+		DB: d, Q: q, Auth: &auth.Service{Q: q},
+		LoginFailDelay: time.Second,
 	})
 
-	srv := &http.Server{Addr: fmt.Sprintf(":%d", cfg.Port), Handler: r, ReadHeaderTimeout: 10 * time.Second}
+	srv := &http.Server{Addr: fmt.Sprintf(":%d", cfg.Port), Handler: handler, ReadHeaderTimeout: 10 * time.Second}
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
