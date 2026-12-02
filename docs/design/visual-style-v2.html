@@ -1,0 +1,107 @@
+<h2>B + цвета проектов</h2>
+<p class="subtitle">Светлый воздушный стиль, но каждая задача окрашена в цвет своего проекта. Ниже — «Сегодня» и доска проекта со спринтом.</p>
+
+<style>
+  .r { font-family:-apple-system,BlinkMacSystemFont,"Inter","Segoe UI",sans-serif; background:#fbfaf8; color:#1f2328; border-radius:12px; overflow:hidden; display:flex; font-size:13px; text-align:left; border:1px solid #ece8e1; }
+  .r .sb { width:170px; background:#f3f1ec; padding:14px 10px; display:flex; flex-direction:column; gap:2px; flex:none; }
+  .r .logo { font-weight:800; font-size:15px; padding:4px 10px 12px; letter-spacing:-.02em; }
+  .r .it { padding:6px 10px; border-radius:7px; color:#57606a; display:flex; align-items:center; gap:8px; }
+  .r .it.on { background:#fff; color:#1f2328; box-shadow:0 1px 2px rgba(0,0,0,.06); font-weight:600; }
+  .r .it .n { margin-left:auto; font-size:11px; color:#8c959f; }
+  .r .dot { width:9px; height:9px; border-radius:3px; flex:none; }
+  .r .sep { height:1px; background:#e4e0d8; margin:8px 6px; }
+  .r .lbl { font-size:11px; color:#8c959f; padding:2px 10px; font-weight:600; }
+  .r .mn { flex:1; padding:20px 24px; min-width:0; }
+  .r .t { font-size:22px; font-weight:700; letter-spacing:-.02em; }
+  .r .st { color:#8c959f; font-size:12px; margin:2px 0 14px; }
+  .r .g { color:#8c959f; font-size:12px; font-weight:600; margin:14px 0 6px; }
+  .r .row { --pc:#999; display:flex; align-items:center; gap:10px; background:#fff; border-radius:9px; padding:9px 12px; margin-bottom:5px; box-shadow:0 1px 2px rgba(0,0,0,.04); border-left:3px solid var(--pc); }
+  .r .circ { width:14px; height:14px; border-radius:50%; border:2px solid var(--pc); flex:none; }
+  .r .circ.ip { background:linear-gradient(90deg,var(--pc) 50%,transparent 50%); }
+  .r .k { font-size:11px; color:var(--pc); font-weight:700; width:48px; flex:none; }
+  .r .tt { flex:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .r .pill { font-size:11px; padding:2px 8px; border-radius:10px; background:#f3f1ec; color:#57606a; }
+  .r .pill.red { background:#fdecec; color:#cf222e; font-weight:600; }
+  .r .pr { font-size:11px; color:#cf222e; }
+  /* board */
+  .r .hd { display:flex; align-items:center; gap:12px; margin-bottom:14px; }
+  .r .tabs { display:flex; gap:4px; background:#f3f1ec; padding:3px; border-radius:8px; font-size:12px; }
+  .r .tabs span { padding:4px 10px; border-radius:6px; color:#57606a; }
+  .r .tabs span.on { background:#fff; color:#1f2328; font-weight:600; box-shadow:0 1px 2px rgba(0,0,0,.06); }
+  .r .sprint { display:flex; align-items:center; gap:12px; background:#fff; border-radius:10px; padding:10px 14px; margin-bottom:14px; box-shadow:0 1px 2px rgba(0,0,0,.04); }
+  .r .bar { flex:1; height:6px; background:#f3f1ec; border-radius:3px; overflow:hidden; }
+  .r .bar i { display:block; height:100%; width:62%; background:#8b5cf6; border-radius:3px; }
+  .r .btn { font-size:12px; padding:5px 12px; border-radius:7px; background:#1f2328; color:#fff; }
+  .r .cols { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; }
+  .r .col h4 { font-size:12px; color:#57606a; margin:0 0 8px; font-weight:600; display:flex; gap:6px; }
+  .r .col h4 b { color:#8c959f; font-weight:500; }
+  .r .cd { --pc:#8b5cf6; background:#fff; border-radius:9px; padding:10px 12px; margin-bottom:8px; box-shadow:0 1px 2px rgba(0,0,0,.05); border-top:3px solid var(--pc); }
+  .r .cd .k { width:auto; display:block; margin-bottom:4px; }
+  .r .cd .tt { white-space:normal; display:block; margin-bottom:8px; }
+  .r .cd .meta { display:flex; gap:6px; align-items:center; }
+  .r .cd.done { opacity:.55; }
+  .r .cd.done .tt { text-decoration:line-through; }
+</style>
+
+<div class="section">
+  <div class="label">Экран «Сегодня»</div>
+  <div class="r">
+    <div class="sb">
+      <div class="logo">reja</div>
+      <div class="it on">☀️ Сегодня <span class="n">4</span></div>
+      <div class="sep"></div>
+      <div class="lbl">Проекты</div>
+      <div class="it"><span class="dot" style="background:#8b5cf6"></span>ELMIX <span class="n">12</span></div>
+      <div class="it"><span class="dot" style="background:#16a34a"></span>Личное <span class="n">5</span></div>
+      <div class="it"><span class="dot" style="background:#2563eb"></span>Учёба <span class="n">7</span></div>
+    </div>
+    <div class="mn">
+      <div class="t">Сегодня</div>
+      <div class="st">Среда, 2 декабря</div>
+      <div class="g">Просрочено</div>
+      <div class="row" style="--pc:#8b5cf6"><span class="circ"></span><span class="k">ELM-12</span><span class="tt">Починить авторизацию</span><span class="pr">▲ Высокий</span><span class="pill red">вчера</span></div>
+      <div class="g">На сегодня</div>
+      <div class="row" style="--pc:#16a34a"><span class="circ"></span><span class="k">LIF-3</span><span class="tt">Купить продукты</span></div>
+      <div class="row" style="--pc:#8b5cf6"><span class="circ"></span><span class="k">ELM-15</span><span class="tt">Ответить заказчику</span><span class="pill">клиент</span></div>
+      <div class="g">В работе</div>
+      <div class="row" style="--pc:#2563eb"><span class="circ ip"></span><span class="k">STU-7</span><span class="tt">Глава 3 по Go</span></div>
+    </div>
+  </div>
+</div>
+
+<div class="section">
+  <div class="label">Доска проекта со спринтом</div>
+  <div class="r">
+    <div class="sb">
+      <div class="logo">reja</div>
+      <div class="it">☀️ Сегодня <span class="n">4</span></div>
+      <div class="sep"></div>
+      <div class="lbl">Проекты</div>
+      <div class="it on"><span class="dot" style="background:#8b5cf6"></span>ELMIX <span class="n">12</span></div>
+      <div class="it"><span class="dot" style="background:#16a34a"></span>Личное <span class="n">5</span></div>
+      <div class="it"><span class="dot" style="background:#2563eb"></span>Учёба <span class="n">7</span></div>
+    </div>
+    <div class="mn">
+      <div class="hd"><span class="dot" style="background:#8b5cf6;width:12px;height:12px"></span><span class="t" style="font-size:18px">ELMIX</span><div class="tabs"><span class="on">Доска</span><span>Бэклог</span><span>Все задачи</span></div></div>
+      <div class="sprint"><b>Спринт 4</b><span style="color:#8c959f;font-size:12px">25 ноя – 8 дек</span><div class="bar"><i></i></div><span style="font-size:12px;color:#57606a">5 / 8</span><span class="btn">Завершить</span></div>
+      <div class="cols">
+        <div class="col"><h4>To Do <b>2</b></h4>
+          <div class="cd"><span class="k">ELM-15</span><span class="tt">Ответить заказчику</span><div class="meta"><span class="pill">клиент</span></div></div>
+          <div class="cd"><span class="k">ELM-18</span><span class="tt">Настроить бэкапы БД</span><div class="meta"><span class="pill">5 дек</span></div></div>
+        </div>
+        <div class="col"><h4>In Progress <b>1</b></h4>
+          <div class="cd"><span class="k">ELM-12</span><span class="tt">Починить авторизацию</span><div class="meta"><span class="pr">▲ Высокий</span><span class="pill red">вчера</span></div></div>
+        </div>
+        <div class="col"><h4>Done <b>5</b></h4>
+          <div class="cd done"><span class="k">ELM-9</span><span class="tt">Деплой на VPS</span></div>
+          <div class="cd done"><span class="k">ELM-11</span><span class="tt">Логи в JSON</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="options">
+  <div class="option" data-choice="ok" onclick="toggleSelect(this)"><div class="letter">✓</div><div class="content"><h3>Да, это оно</h3><p>Фиксируем стиль в дизайне</p></div></div>
+  <div class="option" data-choice="tweak" onclick="toggleSelect(this)"><div class="letter">✎</div><div class="content"><h3>Почти — есть правки</h3><p>Напиши в чате, что поменять</p></div></div>
+</div>
