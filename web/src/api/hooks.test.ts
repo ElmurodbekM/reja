@@ -22,4 +22,10 @@ describe('patchTaskIn', () => {
     expect(patchTaskIn(data, 99, { status: 'done' })).toBe(data)
     expect(patchTaskIn(undefined, 1, { status: 'done' })).toBeUndefined()
   })
+  it('never patches subtasks of a task detail, even with a colliding id', () => {
+    const detail = { ...task(1), subtasks: [{ id: 2, taskId: 1, title: 'sub', done: false, position: 0 }] }
+    const out = patchTaskIn(detail, 2, { title: 'patched' })
+    expect(out).toBe(detail)
+    expect(out.subtasks[0].title).toBe('sub')
+  })
 })

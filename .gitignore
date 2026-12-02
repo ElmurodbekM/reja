@@ -1,6 +1,6 @@
 /.superpowers/
 /data/
-/web/node_modules/
+node_modules/
 /web/dist/
 /dist/
 /web/test-results/

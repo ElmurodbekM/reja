@@ -84,22 +84,29 @@ export type TaskPatch = { id: number } & Partial<Pick<Task, 'title' | 'descripti
 // Caches that hold copies of a task and get the optimistic patch.
 const TASK_CACHES = ['today', 'tasks', 'board', 'task'] as const
 
-/** Returns `data` with the task `id` merged with `patch`, wherever it appears (list, grouped, board or detail). */
+function patchList<T>(list: T[], id: number, patch: Partial<Task>): T[] {
+  const i = list.findIndex((x) => (x as Task | null)?.id === id)
+  if (i < 0) return list
+  const out = [...list]
+  out[i] = { ...list[i], ...patch }
+  return out
+}
+
+/**
+ * Returns cached `data` with task `id` merged with `patch`. Only task-shaped caches are touched:
+ * a Task[] list, a task detail (its subtasks are never patched), Today groups and board data.
+ */
 export function patchTaskIn<T>(data: T, id: number, patch: Partial<Task>): T {
   if (!data || typeof data !== 'object') return data
-  if (Array.isArray(data)) {
-    const i = data.findIndex((x) => x && typeof x === 'object' && (x as Task).id === id)
-    if (i < 0) return data
-    const out = [...data]
-    out[i] = { ...data[i], ...patch }
-    return out as T
-  }
+  if (Array.isArray(data)) return patchList(data, id, patch) as T
   const obj = data as Record<string, unknown>
-  if (obj.id === id && 'key' in obj && 'status' in obj) return { ...obj, ...patch } as T
+  if ('key' in obj && 'status' in obj) return (obj.id === id ? { ...obj, ...patch } : data) as T
   let changed = false
-  const out: Record<string, unknown> = {}
-  for (const [k, v] of Object.entries(obj)) {
-    out[k] = Array.isArray(v) ? patchTaskIn(v, id, patch) : v
+  const out: Record<string, unknown> = { ...obj }
+  for (const k of ['overdue', 'dueToday', 'inProgress', 'tasks'] as const) {
+    const v = obj[k]
+    if (!Array.isArray(v)) continue
+    out[k] = patchList(v, id, patch)
     if (out[k] !== v) changed = true
   }
   return (changed ? out : data) as T
