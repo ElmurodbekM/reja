@@ -25,6 +25,9 @@ export function LabelPicker({ selected, onChange, open, onOpenChange }: Props) {
   const { create } = useLabelMutations()
   const [query, setQuery] = useState('')
   const [active, setActive] = useState(0)
+  // Latest assigned ids: a label created asynchronously must not undo toggles made meanwhile.
+  const selectedRef = useRef(selected)
+  selectedRef.current = selected
 
   useEffect(() => {
     if (!open) setQuery('')
@@ -43,7 +46,7 @@ export function LabelPicker({ selected, onChange, open, onOpenChange }: Props) {
   function createLabel(name: string) {
     const color = PROJECT_COLORS[labels.length % PROJECT_COLORS.length].hex
     setQuery('')
-    create.mutateAsync({ name, color }).then((l) => onChange([...selected, l.id]), fail)
+    create.mutateAsync({ name, color }).then((l) => onChange([...selectedRef.current, l.id]), fail)
   }
 
   function choose(row: Row) {

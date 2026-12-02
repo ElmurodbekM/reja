@@ -9,6 +9,7 @@ import { useLang, useT } from '../i18n'
 import { dueLabel, localDate, localToday } from '../lib/dates'
 import { isTyping, leaveField } from '../lib/focus'
 import { projectIcon } from '../lib/projectIcons'
+import { useFlushOnUnmount } from '../lib/useFlushOnUnmount'
 import { DuePicker } from './DuePicker'
 import { LabelPicker } from './LabelPicker'
 import { Markdown } from './Markdown'
@@ -66,6 +67,9 @@ export function TaskPanel() {
       panel.current?.focus({ preventScroll: true })
       return
     }
+    // Closing without a blur (browser Back): blur the active field so its edit saves now.
+    const active = document.activeElement
+    if (active instanceof HTMLElement && panel.current?.contains(active)) active.blur()
     if (returnFocus.current?.isConnected) returnFocus.current.focus({ preventScroll: true })
     const id = setTimeout(() => setLastKey(null), EXIT_MS)
     return () => clearTimeout(id)
@@ -347,6 +351,10 @@ function TitleField({ value, done, onSave }: { value: string; done: boolean; onS
   useEffect(() => {
     if (!editing.current) setDraft(value)
   }, [value])
+  useFlushOnUnmount(() => {
+    const title = draft.trim()
+    if (editing.current && !cancelled.current && title && title !== value) onSave(title)
+  })
 
   return (
     <textarea
@@ -388,6 +396,9 @@ function DescriptionField({ value, onSave }: { value: string; onSave: (descripti
   useEffect(() => {
     if (!editing) setDraft(value)
   }, [value, editing])
+  useFlushOnUnmount(() => {
+    if (editing && draft !== value) onSave(draft)
+  })
 
   return (
     <section className="mt-7" aria-label={t('panel.description')}>

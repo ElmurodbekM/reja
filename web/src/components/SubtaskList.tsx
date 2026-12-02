@@ -1,10 +1,11 @@
 import { Check, GripVertical, Plus, X } from 'lucide-react'
 import { useEffect, useRef, useState, type CSSProperties, type DragEvent } from 'react'
 import { toast } from 'sonner'
-import { useSubtaskMutations } from '../api/hooks'
+import { applySubtaskPatch, useSubtaskMutations } from '../api/hooks'
 import type { Subtask, TaskDetail } from '../api/types'
 import { useT } from '../i18n'
 import { leaveField } from '../lib/focus'
+import { useFlushOnUnmount } from '../lib/useFlushOnUnmount'
 
 type Props = { task: TaskDetail; color: string }
 
@@ -35,6 +36,10 @@ function SubtaskItem({
   useEffect(() => {
     if (!editing.current) setDraft(st.title)
   }, [st.title])
+  useFlushOnUnmount(() => {
+    const title = draft.trim()
+    if (editing.current && !cancelled.current && title && title !== st.title) onRename(title)
+  })
 
   return (
     <li
@@ -118,10 +123,22 @@ export function SubtaskList({ task, color }: Props) {
   const done = subtasks.filter((s) => s.done).length
   const fail = () => toast.error(t('app.error'))
 
-  function move(st: Subtask, from: number, to: number) {
-    if (to < 0 || to >= subtasks.length || to === from) return
-    update.mutateAsync({ id: st.id, position: to }).catch(fail)
-    requestAnimationFrame(() => handles.current.get(st.id)?.focus())
+  // Order as of the last move: the optimistic cache write lands a tick later (onMutate awaits
+  // cancelQueries), so quick repeated arrow presses must not compute from the stale list.
+  const order = useRef(subtasks)
+  const seen = useRef(subtasks)
+  if (seen.current !== subtasks) {
+    seen.current = subtasks
+    order.current = subtasks
+  }
+
+  function move(id: number, delta: number) {
+    const from = order.current.findIndex((s) => s.id === id)
+    const to = from + delta
+    if (from < 0 || to < 0 || to >= order.current.length) return
+    order.current = applySubtaskPatch(order.current, { id, position: to })
+    update.mutateAsync({ id, position: to }).catch(fail)
+    requestAnimationFrame(() => handles.current.get(id)?.focus())
   }
 
   function add() {
@@ -194,7 +211,7 @@ export function SubtaskList({ task, color }: Props) {
                 onToggle={() => update.mutateAsync({ id: st.id, done: !st.done }).catch(fail)}
                 onRename={(title) => update.mutateAsync({ id: st.id, title }).catch(fail)}
                 onDelete={() => remove.mutateAsync(st.id).catch(fail)}
-                onMove={(delta) => move(st, i, i + delta)}
+                onMove={(delta) => move(st.id, delta)}
                 drag={{ ...drag, dropBefore: showSlot(i), dragging: dragFrom === i }}
               />
             ))}

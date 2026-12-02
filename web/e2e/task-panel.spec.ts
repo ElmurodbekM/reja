@@ -116,3 +116,109 @@ test('delete asks for confirmation, then closes the panel', async ({ page }) => 
   await expect(page).not.toHaveURL(/task=/)
   await expect.poll(async () => (await page.request.get(`/api/v1/tasks/${task.key}`)).status()).toBe(404)
 })
+
+test('a label created from the picker is attached and persists', async ({ page }) => {
+  const task = await newTask(page.request, { title: 'Needs a label' })
+  const name = `tpn-${Date.now()}`
+  await page.goto(`/?task=${task.key}`)
+  const panel = panelFor(page, task.key)
+  await expect(panel).toBeFocused()
+  await page.keyboard.press('l')
+  await page.keyboard.type(name)
+  await panel.getByRole('option', { name: en['labels.create'].replace('{name}', name) }).click()
+  await expect(panel.getByRole('button', { name: en['labels.remove'].replace('{name}', name) })).toBeVisible()
+  await expect.poll(async () => (await apiJSON<Task>(page.request, 'GET', `/tasks/${task.key}`)).labelIds).toHaveLength(1)
+
+  await page.reload()
+  await expect(panelFor(page, task.key).getByRole('button', { name: en['labels.remove'].replace('{name}', name) })).toBeVisible()
+})
+
+test('status by keyboard only; Esc in the menu closes just the menu', async ({ page }) => {
+  const task = await newTask(page.request, { title: 'Keyboard status' })
+  await page.goto(`/?task=${task.key}`)
+  const panel = panelFor(page, task.key)
+  await expect(panel).toBeFocused()
+
+  await page.keyboard.press('s')
+  await expect(panel.getByRole('option', { name: en['status.backlog'] })).toBeFocused()
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('Enter')
+  const trigger = panel.getByRole('button', { name: new RegExp(en['panel.status']) })
+  await expect(trigger).toContainText(en['status.todo'])
+  await expect.poll(async () => (await apiJSON<Task>(page.request, 'GET', `/tasks/${task.key}`)).status).toBe('todo')
+
+  await page.keyboard.press('s')
+  await expect(panel.getByRole('listbox')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(panel.getByRole('listbox')).toHaveCount(0)
+  await expect(trigger).toBeFocused()
+  await expect(panel).toBeVisible()
+  await expect(page).toHaveURL(new RegExp(`task=${task.key}`))
+})
+
+test('subtask reorder with arrow keys on the handle persists', async ({ page }) => {
+  const task = await newTask(page.request, { title: 'Reorder subtasks' })
+  for (const title of ['Alpha', 'Beta', 'Gamma']) await apiJSON(page.request, 'POST', `/tasks/${task.id}/subtasks`, { title })
+  await page.goto(`/?task=${task.key}`)
+  const panel = panelFor(page, task.key)
+  const order = () => panel.getByRole('checkbox').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')))
+  await expect.poll(order).toEqual(['Alpha', 'Beta', 'Gamma'])
+
+  await panel.getByRole('button', { name: en['subtasks.reorder'].replace('{title}', 'Gamma') }).focus()
+  await page.keyboard.press('ArrowUp')
+  await page.keyboard.press('ArrowUp')
+  await expect.poll(order).toEqual(['Gamma', 'Alpha', 'Beta'])
+  await expect(panel.getByRole('button', { name: en['subtasks.reorder'].replace('{title}', 'Gamma') })).toBeFocused()
+  await expect
+    .poll(async () => (await apiJSON<TaskDetail>(page.request, 'GET', `/tasks/${task.key}`)).subtasks.map((s) => s.title))
+    .toEqual(['Gamma', 'Alpha', 'Beta'])
+
+  await page.reload()
+  await expect.poll(order).toEqual(['Gamma', 'Alpha', 'Beta'])
+})
+
+test('a failed subtask toggle rolls back and shows an error', async ({ page }) => {
+  const task = await newTask(page.request, { title: 'Toggle fails' })
+  await apiJSON(page.request, 'POST', `/tasks/${task.id}/subtasks`, { title: 'Stubborn' })
+  await page.route('**/api/v1/subtasks/*', (route) =>
+    route.request().method() === 'PATCH'
+      ? route.fulfill({ status: 500, contentType: 'application/json', body: '{"error":{"code":"internal","message":"boom"}}' })
+      : route.fallback(),
+  )
+  await page.goto(`/?task=${task.key}`)
+  const box = panelFor(page, task.key).getByRole('checkbox', { name: 'Stubborn' })
+  await box.click()
+  await expect(page.getByText(en['app.error'])).toBeVisible()
+  await expect(box).not.toBeChecked()
+  expect((await apiJSON<TaskDetail>(page.request, 'GET', `/tasks/${task.key}`)).subtasks[0].done).toBe(false)
+})
+
+test('an unsaved description edit survives browser Back', async ({ page }) => {
+  const task = await newTask(page.request, { title: 'Back saves', status: 'in_progress' })
+  await page.goto('/')
+  await page.locator(`[data-task-row="${task.key}"]`).getByRole('button', { name: new RegExp(task.key) }).click()
+  const panel = panelFor(page, task.key)
+  await expect(panel).toBeFocused()
+  await panel.getByRole('button', { name: en['panel.editDescription'] }).click()
+  await panel.getByRole('textbox', { name: en['panel.description'] }).fill('Typed, then went back')
+
+  await page.goBack()
+  await expect(page).not.toHaveURL(/task=/)
+  await expect(panel).toBeHidden()
+  await expect.poll(async () => (await apiJSON<Task>(page.request, 'GET', `/tasks/${task.key}`)).description).toBe('Typed, then went back')
+})
+
+test('an unsaved title edit survives switching to another task', async ({ page }) => {
+  const a = await newTask(page.request, { title: 'Switch from' })
+  const b = await newTask(page.request, { title: 'Switch to' })
+  await page.goto(`/?task=${a.key}`)
+  const title = panelFor(page, a.key).getByRole('textbox', { name: en['panel.title'] })
+  await title.fill('Edited before switching')
+  // Change ?task without blurring the field first (as a history navigation would).
+  await page.evaluate((key) => {
+    history.pushState(null, '', `/?task=${key}`)
+    dispatchEvent(new PopStateEvent('popstate'))
+  }, b.key)
+  await expect(panelFor(page, b.key).getByRole('textbox', { name: en['panel.title'] })).toHaveValue('Switch to')
+  await expect.poll(async () => (await apiJSON<Task>(page.request, 'GET', `/tasks/${a.key}`)).title).toBe('Edited before switching')
+})

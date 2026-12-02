@@ -152,7 +152,8 @@ export function applySubtaskPatch(list: Subtask[], { id, ...patch }: SubtaskPatc
 
 /**
  * Subtask mutations for the task detail cached under `taskKey`. Update and delete are optimistic
- * (snapshot restored on error); create appends the server's subtask. All refetch when settled.
+ * (snapshot restored on error); create appends the server's subtask. Requests for one task run
+ * in order. All refetch when settled.
  */
 export function useSubtaskMutations(taskKey: string) {
   const qc = useQueryClient()
@@ -167,20 +168,25 @@ export function useSubtaskMutations(taskKey: string) {
     return { prev }
   }
   const rollback = (_e: unknown, _v: unknown, ctx?: { prev?: TaskDetail }) => ctx?.prev && qc.setQueryData(detail, ctx.prev)
+  // One queue per task: requests run in order (e.g. two quick reorders), while onMutate still applies at once.
+  const scope = { id: `subtasks:${taskKey}` }
 
   return {
     create: useMutation({
+      scope,
       mutationFn: ({ taskId, title }: { taskId: number; title: string }) => api<Subtask>('POST', `/tasks/${taskId}/subtasks`, { title }),
       onSuccess: (st) => setSubtasks((s) => [...s, st]),
       onSettled: settle,
     }),
     update: useMutation({
+      scope,
       mutationFn: ({ id, ...b }: SubtaskPatch) => api<Subtask>('PATCH', `/subtasks/${id}`, b),
       onMutate: (v) => optimistic((s) => applySubtaskPatch(s, v)),
       onError: rollback,
       onSettled: settle,
     }),
     remove: useMutation({
+      scope,
       mutationFn: (id: number) => api<void>('DELETE', `/subtasks/${id}`),
       onMutate: (id) => optimistic((s) => s.filter((x) => x.id !== id).map((x, i) => ({ ...x, position: i }))),
       onError: rollback,
