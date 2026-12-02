@@ -1,0 +1,15 @@
+{
+  "cookies": [
+    {
+      "name": "reja_session",
+      "value": "KUQObfSg0WbPzkcxENenDjmzxlVwslnWDKP3pHcMVlg",
+      "domain": "localhost",
+      "path": "/",
+      "expires": 1798814637.789,
+      "httpOnly": true,
+      "secure": false,
+      "sameSite": "Lax"
+    }
+  ],
+  "origins": []
+}

@@ -1,0 +1,64 @@
+@import 'tailwindcss';
+
+:root {
+  --bg: #fbfaf8;
+  --sidebar: #f3f1ec;
+  --card: #ffffff;
+  --text: #1f2328;
+  --muted: #57606a;
+  --subtle: #8c959f;
+  --border: #e4e0d8;
+  --primary: #1f2328;
+  --primary-text: #ffffff;
+  --danger: #cf222e;
+  --danger-bg: #fdecec;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+  --radius-card: 9px;
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  --bg: #1a1816;
+  --sidebar: #141311;
+  --card: #242220;
+  --text: #ece8e1;
+  --muted: #a8a29a;
+  --subtle: #7d776f;
+  --border: #35322e;
+  --primary: #ece8e1;
+  --primary-text: #1a1816;
+  --danger: #ff7b72;
+  --danger-bg: #3a1f1f;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-sidebar: var(--sidebar);
+  --color-card: var(--card);
+  --color-fg: var(--text);
+  --color-muted: var(--muted);
+  --color-subtle: var(--subtle);
+  --color-line: var(--border);
+  --color-primary: var(--primary);
+  --color-primary-fg: var(--primary-text);
+  --color-danger: var(--danger);
+  --color-danger-bg: var(--danger-bg);
+  --shadow-card: var(--shadow);
+  --radius-card: var(--radius-card);
+  --font-sans: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', sans-serif;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: 13px;
+}

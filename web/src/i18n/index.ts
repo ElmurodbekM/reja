@@ -1,0 +1,54 @@
+import { useSyncExternalStore } from 'react'
+import { en } from './en'
+import { ru } from './ru'
+
+export type Lang = 'en' | 'ru'
+export type TKey = keyof typeof en
+
+const catalogs: Record<Lang, Record<TKey, string>> = { en, ru }
+const STORAGE_KEY = 'reja.lang'
+const listeners = new Set<() => void>()
+
+function detect(): Lang {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY)
+    if (saved === 'en' || saved === 'ru') return saved
+  } catch {
+    // storage unavailable
+  }
+  const nav = typeof navigator !== 'undefined' ? navigator.language : 'en'
+  return nav.toLowerCase().startsWith('ru') ? 'ru' : 'en'
+}
+
+let current: Lang = detect()
+
+export function getLang(): Lang {
+  return current
+}
+
+export function setLang(lang: Lang): void {
+  current = lang
+  try {
+    localStorage.setItem(STORAGE_KEY, lang)
+  } catch {
+    // storage unavailable
+  }
+  if (typeof document !== 'undefined') document.documentElement.lang = lang
+  listeners.forEach((l) => l())
+}
+
+function subscribe(l: () => void): () => void {
+  listeners.add(l)
+  return () => listeners.delete(l)
+}
+
+export function translate(lang: Lang, key: TKey, vars?: Record<string, string | number>): string {
+  let s = catalogs[lang][key]
+  if (vars) for (const [k, v] of Object.entries(vars)) s = s.replaceAll(`{${k}}`, String(v))
+  return s
+}
+
+export function useT(): (key: TKey, vars?: Record<string, string | number>) => string {
+  const lang = useSyncExternalStore(subscribe, getLang)
+  return (key, vars) => translate(lang, key, vars)
+}
