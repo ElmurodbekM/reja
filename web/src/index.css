@@ -13,6 +13,16 @@
   --danger: #cf222e;
   --danger-bg: #fdecec;
   --shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+  --chip: #f3f1ec;
+  --hover: rgba(31, 35, 40, 0.05);
+  --active: #ffffff;
+  --warn: #b45309;
+  --focus: #5b7cfa;
+  --overlay: rgba(31, 28, 24, 0.32);
+  --row-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+  --row-shadow-hover: 0 1px 2px rgba(0, 0, 0, 0.05), 0 4px 12px -4px rgba(0, 0, 0, 0.08);
+  --active-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+  --pop-shadow: 0 24px 60px -16px rgba(31, 28, 24, 0.28), 0 0 0 1px rgba(31, 28, 24, 0.06);
   color-scheme: light;
 }
 
@@ -29,6 +39,16 @@
   --danger: #ff7b72;
   --danger-bg: #3a1f1f;
   --shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --chip: #312e2a;
+  --hover: rgba(255, 255, 255, 0.045);
+  --active: #2a2724;
+  --warn: #e0a243;
+  --focus: #8aa2ff;
+  --overlay: rgba(0, 0, 0, 0.55);
+  --row-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --row-shadow-hover: 0 1px 2px rgba(0, 0, 0, 0.4), 0 6px 16px -6px rgba(0, 0, 0, 0.5);
+  --active-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+  --pop-shadow: 0 24px 60px -16px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(255, 255, 255, 0.06);
   color-scheme: dark;
 }
 
@@ -44,7 +64,17 @@
   --color-primary-fg: var(--primary-text);
   --color-danger: var(--danger);
   --color-danger-bg: var(--danger-bg);
+  --color-chip: var(--chip);
+  --color-hover: var(--hover);
+  --color-active: var(--active);
+  --color-warn: var(--warn);
+  --color-focus: var(--focus);
+  --color-overlay: var(--overlay);
   --shadow-card: var(--shadow);
+  --shadow-row: var(--row-shadow);
+  --shadow-row-hover: var(--row-shadow-hover);
+  --shadow-active: var(--active-shadow);
+  --shadow-pop: var(--pop-shadow);
   --radius-card: 9px;
   --font-sans: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', sans-serif;
 }
@@ -60,4 +90,39 @@ body {
   color: var(--text);
   font-family: var(--font-sans);
   font-size: 13px;
+}
+
+/* Keyboard focus: one consistent ring everywhere; text fields use their own border ring. */
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  outline: none;
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+.animate-rise {
+  animation: rise-in 0.22s ease-out both;
+}
+
+dialog::backdrop {
+  background: var(--overlay);
+}
+dialog[open] {
+  animation: rise-in 0.18s ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-rise,
+  dialog[open] {
+    animation: none;
+  }
 }

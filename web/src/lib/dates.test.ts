@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { addDays, localToday } from './dates'
+import { addDays, dueLabel, localToday, longDate } from './dates'
 
 describe('dates', () => {
   beforeEach(() => {
@@ -19,5 +19,24 @@ describe('dates', () => {
   it('addDays crosses month and year boundaries', () => {
     expect(addDays('2026-12-31', 1)).toBe('2027-01-01')
     expect(addDays('2027-03-01', -1)).toBe('2027-02-28')
+  })
+})
+
+describe('dueLabel', () => {
+  it('uses relative words around today', () => {
+    expect(dueLabel('2026-12-01', '2026-12-02', 'en')).toBe('yesterday')
+    expect(dueLabel('2026-12-02', '2026-12-02', 'en')).toBe('today')
+    expect(dueLabel('2026-12-03', '2026-12-02', 'ru')).toBe('завтра')
+  })
+  it('falls back to a short date, with the year only when it differs', () => {
+    expect(dueLabel('2026-11-28', '2026-12-02', 'en')).toBe('Nov 28')
+    expect(dueLabel('2027-01-15', '2026-12-02', 'en')).toBe('Jan 15, 2027')
+  })
+})
+
+describe('longDate', () => {
+  it('formats weekday, day and month with a capital letter', () => {
+    expect(longDate('2026-12-02', 'en')).toBe('Wednesday, December 2')
+    expect(longDate('2026-12-02', 'ru')).toBe('Среда, 2 декабря')
   })
 })

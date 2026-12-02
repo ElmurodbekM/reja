@@ -52,3 +52,8 @@ export function useT(): (key: TKey, vars?: Record<string, string | number>) => s
   const lang = useSyncExternalStore(subscribe, getLang)
   return (key, vars) => translate(lang, key, vars)
 }
+
+/** Current UI language; re-renders when it changes. */
+export function useLang(): Lang {
+  return useSyncExternalStore(subscribe, getLang)
+}

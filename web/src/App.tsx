@@ -3,6 +3,8 @@ import { useAuthState } from './api/hooks'
 import { useT } from './i18n'
 import Login from './pages/Login'
 import Setup from './pages/Setup'
+import Today from './pages/Today'
+import { Layout } from './components/Layout'
 
 function Splash({ text }: { text: string }) {
   return <div className="flex min-h-full items-center justify-center text-subtle">{text}</div>
@@ -20,16 +22,6 @@ function Gate({ mode }: { mode: 'public-setup' | 'public-login' | 'private' }) {
   return mode === 'public-login' ? <Outlet /> : <Navigate to="/login" replace />
 }
 
-// Placeholder shell; the real Today screen and layout arrive in later tasks.
-function Today() {
-  const t = useT()
-  return (
-    <main className="p-6">
-      <h1 className="text-[22px] font-bold tracking-[-0.02em]">{t('today.title')}</h1>
-    </main>
-  )
-}
-
 export default function App() {
   return (
     <Routes>
@@ -40,7 +32,9 @@ export default function App() {
         <Route path="/login" element={<Login />} />
       </Route>
       <Route element={<Gate mode="private" />}>
-        <Route path="/" element={<Today />} />
+        <Route element={<Layout />}>
+          <Route path="/" element={<Today />} />
+        </Route>
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
