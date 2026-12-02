@@ -40,7 +40,9 @@ func NewRouter(d Deps) http.Handler {
 			r.Use(s.requireSession)
 			r.Post("/auth/logout", s.authLogout)
 			r.Post("/auth/password", s.authPassword)
-			r.Get("/projects", func(w http.ResponseWriter, _ *http.Request) { writeJSON(w, 200, []any{}) }) // replaced in Task 4
+			r.Get("/projects", s.listProjects)
+			r.Post("/projects", s.createProject)
+			r.Patch("/projects/{id}", s.patchProject)
 		})
 		r.NotFound(func(w http.ResponseWriter, _ *http.Request) {
 			writeError(w, http.StatusNotFound, "not_found", "no such endpoint")
