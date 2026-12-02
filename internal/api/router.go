@@ -53,6 +53,9 @@ func NewRouter(d Deps) http.Handler {
 			r.Patch("/tasks/{id}", s.patchTask)
 			r.Delete("/tasks/{id}", s.deleteTask)
 			r.Post("/tasks/{id}/move", s.moveTask)
+			r.Post("/tasks/{id}/subtasks", s.createSubtask)
+			r.Patch("/subtasks/{id}", s.patchSubtask)
+			r.Delete("/subtasks/{id}", s.deleteSubtask)
 		})
 		r.NotFound(func(w http.ResponseWriter, _ *http.Request) {
 			writeError(w, http.StatusNotFound, "not_found", "no such endpoint")

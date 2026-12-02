@@ -441,7 +441,7 @@ func (s *server) getTask(w http.ResponseWriter, r *http.Request) {
 	}
 	out := taskDetailJSON{taskJSON: tj, Subtasks: make([]subtaskJSON, 0, len(subs))}
 	for _, st := range subs {
-		out.Subtasks = append(out.Subtasks, subtaskJSON{st.ID, st.TaskID, st.Title, st.Done != 0, st.Position})
+		out.Subtasks = append(out.Subtasks, toSubtaskJSON(st))
 	}
 	writeJSON(w, http.StatusOK, out)
 }
