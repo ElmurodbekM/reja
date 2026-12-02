@@ -194,6 +194,7 @@ func (s *server) importData(w http.ResponseWriter, r *http.Request) {
 	var doc exportDoc
 	// Dedicated decoder: backups are far larger than the 1 MiB cap readJSON applies.
 	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxImportBody))
+	dec.DisallowUnknownFields()
 	if err := dec.Decode(&doc); err != nil {
 		msg := "invalid JSON: " + err.Error()
 		if errors.Is(err, io.EOF) {
@@ -208,6 +209,11 @@ func (s *server) importData(w http.ResponseWriter, r *http.Request) {
 	}
 	if doc.Version != exportVersion {
 		fail(w, validationError(fmt.Sprintf("unsupported export version %d", doc.Version)))
+		return
+	}
+	// A document missing a section must not silently wipe that data.
+	if doc.Projects == nil || doc.Labels == nil || doc.Sprints == nil || doc.Tasks == nil || doc.Subtasks == nil {
+		fail(w, validationError("projects, labels, sprints, tasks and subtasks arrays are all required"))
 		return
 	}
 

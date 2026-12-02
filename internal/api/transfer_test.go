@@ -77,7 +77,7 @@ func TestImportRollbackOnBadFile(t *testing.T) {
 	b := newClient(t)
 	seed(t, b)
 	before := exportOf(t, b)
-	bad := map[string]any{"version": 1, "tasks": []map[string]any{{
+	bad := map[string]any{"version": 1, "projects": []any{}, "labels": []any{}, "sprints": []any{}, "subtasks": []any{}, "tasks": []map[string]any{{
 		"id": 1, "projectId": 999, "number": 1, "title": "x", "status": "todo", "priority": 0,
 		"rank": "a", "createdAt": "2026-01-01T00:00:00Z", "updatedAt": "2026-01-01T00:00:00Z",
 	}}}
@@ -109,6 +109,8 @@ func TestImportRejectsInvalidValues(t *testing.T) {
 		r := b.do("POST", "/import", doc)
 		if r.StatusCode != 400 {
 			t.Errorf("%s: status %d", name, r.StatusCode)
+		} else if e := decode[errBody](t, r); e.Error.Code != "validation" {
+			t.Errorf("%s: code %q", name, e.Error.Code)
 		}
 	}
 	if !reflect.DeepEqual(before, exportOf(t, b)) {
@@ -195,5 +197,32 @@ func TestTransferRequiresSession(t *testing.T) {
 	}
 	if r := c.do("POST", "/import", map[string]any{"version": 1}); r.StatusCode != 401 {
 		t.Fatalf("import: %d", r.StatusCode)
+	}
+}
+
+func TestImportRejectsIncompleteDocument(t *testing.T) {
+	b := newClient(t)
+	seed(t, b)
+	before := exportOf(t, b)
+	for name, doc := range map[string]map[string]any{
+		"only version":    {"version": 1},
+		"unknown key":     {"version": 1, "foo": 1},
+		"missing subtask": {"version": 1, "projects": []any{}, "labels": []any{}, "sprints": []any{}, "tasks": []any{}},
+		"unknown + full":  {"version": 1, "projects": []any{}, "labels": []any{}, "sprints": []any{}, "tasks": []any{}, "subtasks": []any{}, "foo": 1},
+	} {
+		r := b.do("POST", "/import", doc)
+		if r.StatusCode != 400 {
+			t.Errorf("%s: status %d", name, r.StatusCode)
+		} else if e := decode[errBody](t, r); e.Error.Code != "validation" {
+			t.Errorf("%s: code %q", name, e.Error.Code)
+		}
+	}
+	if !reflect.DeepEqual(before, exportOf(t, b)) {
+		t.Fatal("data changed after rejected imports")
+	}
+	// Explicitly empty arrays are a valid (empty) backup.
+	empty := map[string]any{"version": 1, "projects": []any{}, "labels": []any{}, "sprints": []any{}, "tasks": []any{}, "subtasks": []any{}}
+	if r := b.do("POST", "/import", empty); r.StatusCode != 204 {
+		t.Fatalf("empty import: %d", r.StatusCode)
 	}
 }
