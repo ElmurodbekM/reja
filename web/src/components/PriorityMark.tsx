@@ -2,7 +2,8 @@ import { ChevronDown, ChevronUp, ChevronsUp, Equal } from 'lucide-react'
 import type { Task } from '../api/types'
 import { useT, type TKey } from '../i18n'
 
-const MARKS = {
+/** Icon and tone per priority (1–4); 0 has no mark. */
+export const PRIORITY_MARKS = {
   1: { Icon: ChevronDown, className: 'text-subtle' },
   2: { Icon: Equal, className: 'text-warn' },
   3: { Icon: ChevronUp, className: 'text-danger' },
@@ -13,7 +14,7 @@ const MARKS = {
 export function PriorityMark({ priority }: { priority: Task['priority'] }) {
   const t = useT()
   if (priority === 0) return null
-  const { Icon, className } = MARKS[priority]
+  const { Icon, className } = PRIORITY_MARKS[priority]
   const label = t(`priority.${priority}` as TKey)
   return (
     <span title={label} className={`inline-flex shrink-0 items-center gap-0.5 text-[11px] ${className}`}>

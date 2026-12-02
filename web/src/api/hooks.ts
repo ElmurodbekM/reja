@@ -137,11 +137,55 @@ export const useMoveTask = () => useWorkMutation(({ id, ...b }: TaskMove) => api
 
 export const useDeleteTask = () => useWorkMutation((id: number) => api<void>('DELETE', `/tasks/${id}`))
 
-export function useSubtaskMutations() {
+export type SubtaskPatch = { id: number; title?: string; done?: boolean; position?: number }
+
+/** Applies a subtask patch to a list; a `position` change moves the item and renumbers the rest. */
+export function applySubtaskPatch(list: Subtask[], { id, ...patch }: SubtaskPatch): Subtask[] {
+  const from = list.findIndex((s) => s.id === id)
+  if (from < 0) return list
+  const out = [...list]
+  const [item] = out.splice(from, 1)
+  const to = patch.position === undefined ? from : Math.min(Math.max(patch.position, 0), out.length)
+  out.splice(to, 0, { ...item, ...patch })
+  return out.map((s, i) => (s.position === i ? s : { ...s, position: i }))
+}
+
+/**
+ * Subtask mutations for the task detail cached under `taskKey`. Update and delete are optimistic
+ * (snapshot restored on error); create appends the server's subtask. All refetch when settled.
+ */
+export function useSubtaskMutations(taskKey: string) {
+  const qc = useQueryClient()
+  const detail = keys.task(taskKey)
+  const settle = () => Promise.all(['tasks', 'task', 'board', 'today'].map((k) => qc.invalidateQueries({ queryKey: [k] })))
+  const setSubtasks = (fn: (s: Subtask[]) => Subtask[]) =>
+    qc.setQueryData<TaskDetail>(detail, (d) => (d ? { ...d, subtasks: fn(d.subtasks) } : d))
+  async function optimistic(fn: (s: Subtask[]) => Subtask[]) {
+    await qc.cancelQueries({ queryKey: detail })
+    const prev = qc.getQueryData<TaskDetail>(detail)
+    setSubtasks(fn)
+    return { prev }
+  }
+  const rollback = (_e: unknown, _v: unknown, ctx?: { prev?: TaskDetail }) => ctx?.prev && qc.setQueryData(detail, ctx.prev)
+
   return {
-    create: useWorkMutation(({ taskId, title }: { taskId: number; title: string }) => api<Subtask>('POST', `/tasks/${taskId}/subtasks`, { title })),
-    update: useWorkMutation(({ id, ...b }: { id: number; title?: string; done?: boolean; position?: number }) => api<Subtask>('PATCH', `/subtasks/${id}`, b)),
-    remove: useWorkMutation((id: number) => api<void>('DELETE', `/subtasks/${id}`)),
+    create: useMutation({
+      mutationFn: ({ taskId, title }: { taskId: number; title: string }) => api<Subtask>('POST', `/tasks/${taskId}/subtasks`, { title }),
+      onSuccess: (st) => setSubtasks((s) => [...s, st]),
+      onSettled: settle,
+    }),
+    update: useMutation({
+      mutationFn: ({ id, ...b }: SubtaskPatch) => api<Subtask>('PATCH', `/subtasks/${id}`, b),
+      onMutate: (v) => optimistic((s) => applySubtaskPatch(s, v)),
+      onError: rollback,
+      onSettled: settle,
+    }),
+    remove: useMutation({
+      mutationFn: (id: number) => api<void>('DELETE', `/subtasks/${id}`),
+      onMutate: (id) => optimistic((s) => s.filter((x) => x.id !== id).map((x, i) => ({ ...x, position: i }))),
+      onError: rollback,
+      onSettled: settle,
+    }),
   }
 }
 

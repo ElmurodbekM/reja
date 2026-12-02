@@ -99,7 +99,9 @@ body {
 }
 input:focus-visible,
 textarea:focus-visible,
-select:focus-visible {
+select:focus-visible,
+[role='dialog']:focus-visible,
+[role='option']:focus-visible {
   outline: none;
 }
 
@@ -120,9 +122,156 @@ dialog[open] {
   animation: rise-in 0.18s ease-out both;
 }
 
+/* Task panel: sheet slides in from the right, popovers pop. */
+@keyframes sheet-in {
+  from {
+    transform: translateX(24px);
+    opacity: 0;
+  }
+}
+@keyframes sheet-out {
+  to {
+    transform: translateX(24px);
+    opacity: 0;
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-3px) scale(0.98);
+  }
+}
+.animate-sheet-in {
+  animation: sheet-in 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.animate-sheet-out {
+  animation: sheet-out 0.18s ease-in both;
+}
+.animate-fade-in {
+  animation: fade-in 0.2s ease-out both;
+}
+.animate-fade-out {
+  animation: fade-out 0.18s ease-in both;
+}
+.animate-pop {
+  animation: pop-in 0.14s ease-out both;
+  transform-origin: top left;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-rise,
+  .animate-sheet-in,
+  .animate-sheet-out,
+  .animate-fade-in,
+  .animate-fade-out,
+  .animate-pop,
   dialog[open] {
     animation: none;
   }
+}
+
+/* Native date input inside DuePicker: our own icon opens the picker. */
+.due-input::-webkit-calendar-picker-indicator {
+  display: none;
+}
+
+/* Rendered Markdown (task descriptions). */
+.md {
+  font-size: 13.5px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.md > * + * {
+  margin-top: 0.7em;
+}
+.md h1,
+.md h2,
+.md h3,
+.md h4 {
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  line-height: 1.3;
+}
+.md h1 {
+  font-size: 1.3em;
+}
+.md h2 {
+  font-size: 1.15em;
+}
+.md h3,
+.md h4 {
+  font-size: 1em;
+}
+.md * + h1,
+.md * + h2,
+.md * + h3 {
+  margin-top: 1.1em;
+}
+.md ul,
+.md ol {
+  padding-left: 1.35em;
+}
+.md ul {
+  list-style: disc;
+}
+.md ol {
+  list-style: decimal;
+}
+.md li + li {
+  margin-top: 0.2em;
+}
+.md li::marker {
+  color: var(--subtle);
+}
+.md a {
+  color: var(--focus);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--focus) 35%, transparent);
+  text-underline-offset: 2px;
+}
+.md a:hover {
+  text-decoration-color: currentColor;
+}
+.md strong {
+  font-weight: 650;
+}
+.md code {
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  font-size: 0.88em;
+  background: var(--chip);
+  border-radius: 5px;
+  padding: 0.1em 0.35em;
+}
+.md pre {
+  background: var(--chip);
+  border-radius: 8px;
+  padding: 0.75em 1em;
+  overflow-x: auto;
+}
+.md pre code {
+  background: none;
+  padding: 0;
+}
+.md blockquote {
+  border-left: 3px solid var(--border);
+  padding-left: 0.9em;
+  color: var(--muted);
+}
+.md hr {
+  border: 0;
+  border-top: 1px solid var(--border);
+}
+.md img {
+  max-width: 100%;
+  border-radius: 6px;
 }

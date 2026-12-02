@@ -11,6 +11,11 @@ export function localToday(): string {
   return fmt(new Date())
 }
 
+/** Local calendar date (YYYY-MM-DD) of an RFC 3339 timestamp. */
+export function localDate(timestamp: string): string {
+  return fmt(new Date(timestamp))
+}
+
 /** Adds n calendar days to a YYYY-MM-DD date. */
 export function addDays(date: string, n: number): string {
   const [y, m, d] = date.split('-').map(Number)

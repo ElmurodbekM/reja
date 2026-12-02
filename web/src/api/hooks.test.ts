@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { patchTaskIn } from './hooks'
-import type { Task } from './types'
+import { applySubtaskPatch, patchTaskIn } from './hooks'
+import type { Subtask, Task } from './types'
 
 const task = (id: number, status: Task['status'] = 'todo') => ({ id, key: `ELM-${id}`, status }) as Task
 
@@ -27,5 +27,28 @@ describe('patchTaskIn', () => {
     const out = patchTaskIn(detail, 2, { title: 'patched' })
     expect(out).toBe(detail)
     expect(out.subtasks[0].title).toBe('sub')
+  })
+})
+
+const sub = (id: number, position: number): Subtask => ({ id, taskId: 1, title: `s${id}`, done: false, position })
+
+describe('applySubtaskPatch', () => {
+  const list = [sub(1, 0), sub(2, 1), sub(3, 2)]
+  it('moves an item to a new position and renumbers', () => {
+    const out = applySubtaskPatch(list, { id: 3, position: 0 })
+    expect(out.map((s) => s.id)).toEqual([3, 1, 2])
+    expect(out.map((s) => s.position)).toEqual([0, 1, 2])
+  })
+  it('clamps positions past the end', () => {
+    expect(applySubtaskPatch(list, { id: 1, position: 99 }).map((s) => s.id)).toEqual([2, 3, 1])
+  })
+  it('patches fields in place without moving', () => {
+    const out = applySubtaskPatch(list, { id: 2, done: true })
+    expect(out.map((s) => s.id)).toEqual([1, 2, 3])
+    expect(out[1].done).toBe(true)
+    expect(out[0]).toBe(list[0])
+  })
+  it('returns the list unchanged for an unknown id', () => {
+    expect(applySubtaskPatch(list, { id: 9, done: true })).toBe(list)
   })
 })

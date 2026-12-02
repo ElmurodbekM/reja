@@ -1,9 +1,10 @@
 import { Menu, X } from 'lucide-react'
 import { useEffect, useState, useSyncExternalStore } from 'react'
-import { Outlet, useLocation } from 'react-router'
+import { Outlet, useLocation, useSearchParams } from 'react-router'
 import { useT } from '../i18n'
 import { ProjectDialogProvider } from './ProjectDialog'
 import { Sidebar } from './Sidebar'
+import { TaskPanel } from './TaskPanel'
 
 const DESKTOP = '(min-width: 768px)'
 
@@ -24,7 +25,10 @@ export function Layout() {
   const desktop = useIsDesktop()
   const [drawer, setDrawer] = useState(false)
   const { pathname } = useLocation()
+  const [params] = useSearchParams()
   const open = drawer && !desktop
+  // The task panel is modal: the shell behind it is inert while ?task is set.
+  const panelOpen = params.has('task')
 
   // Close the drawer on navigation and on Escape.
   useEffect(() => setDrawer(false), [pathname])
@@ -37,7 +41,7 @@ export function Layout() {
 
   return (
     <ProjectDialogProvider>
-      <div className="flex h-full">
+      <div className="flex h-full" inert={panelOpen}>
         <div
           aria-hidden
           onClick={() => setDrawer(false)}
@@ -76,6 +80,7 @@ export function Layout() {
           <Outlet />
         </div>
       </div>
+      <TaskPanel />
     </ProjectDialogProvider>
   )
 }

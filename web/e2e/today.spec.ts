@@ -58,6 +58,10 @@ test('Today: empty state, create project, grouped tasks, complete from circle', 
   // Clicking a row opens the task via the URL.
   await inProgress.getByText('Read chapter 3').click()
   await expect(page).toHaveURL(/\?task=ELM-3$/)
+  // The task panel is modal; close it before working with the list again.
+  await expect(page.getByRole('dialog', { name: 'Task ELM-3' })).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(page).not.toHaveURL(/task=/)
 
   // Completing from the status circle removes the task (and its now-empty group).
   await dueToday.getByRole('button', { name: en['task.markDone'] }).click()
