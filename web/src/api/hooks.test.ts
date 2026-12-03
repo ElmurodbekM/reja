@@ -141,3 +141,4 @@ describe('isCompletedSprint', () => {
     expect(completed(99)).toBe(false)
   })
 })
+

@@ -26,6 +26,7 @@ export function getLang(): Lang {
   return current
 }
 
+/** Switches the UI language and remembers it: only for an explicit choice by the user. */
 export function setLang(lang: Lang): void {
   current = lang
   try {
@@ -33,8 +34,16 @@ export function setLang(lang: Lang): void {
   } catch {
     // storage unavailable
   }
-  if (typeof document !== 'undefined') document.documentElement.lang = lang
+  applyLang()
   listeners.forEach((l) => l())
+}
+
+/**
+ * Marks the document with the current language without saving it, so a detected default keeps
+ * following the browser language until the user picks one in Settings.
+ */
+export function applyLang(): void {
+  if (typeof document !== 'undefined') document.documentElement.lang = current
 }
 
 function subscribe(l: () => void): () => void {

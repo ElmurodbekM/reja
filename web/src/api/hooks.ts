@@ -1,9 +1,9 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import { api } from './client'
+import { api, ApiError } from './client'
 import { getLang, translate } from '../i18n'
-import { localToday } from '../lib/dates'
 import { toQuery } from '../lib/filters'
+import { useLocalToday } from '../lib/useLocalToday'
 import type { AuthState, BoardData, Label, Project, Sprint, Subtask, Task, TaskDetail, TaskFilters, TodayData } from './types'
 
 export const keys = {
@@ -40,9 +40,13 @@ export const useSearch = (q: string) =>
 
 export const useLabels = () => useQuery({ queryKey: keys.labels, queryFn: () => api<Label[]>('GET', '/labels') })
 
+/**
+ * Today's groups for the local date. The date is re-read on focus/visibility (a new date is a new
+ * query key, so it loads at once), and the view also refetches on focus.
+ */
 export function useToday() {
-  const date = localToday()
-  return useQuery({ queryKey: keys.today(date), queryFn: () => api<TodayData>('GET', `/today?date=${date}`) })
+  const date = useLocalToday()
+  return useQuery({ queryKey: keys.today(date), queryFn: () => api<TodayData>('GET', `/today?date=${date}`), refetchOnWindowFocus: true })
 }
 
 export const useBoard = (id: number) =>
@@ -67,7 +71,7 @@ export const useSprints = (id: number) =>
 
 // Any task/sprint change can affect every task-derived view, so invalidate them together.
 function invalidateWork(qc: QueryClient) {
-  for (const k of ['tasks', 'task', 'board', 'today', 'sprints', 'projects']) qc.invalidateQueries({ queryKey: [k] })
+  for (const k of ['tasks', 'task', 'board', 'today', 'sprints', 'projects', 'search']) qc.invalidateQueries({ queryKey: [k] })
 }
 
 function useWorkMutation<V, R>(fn: (v: V) => Promise<R>) {
@@ -79,7 +83,7 @@ export function useCreateProject() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (b: { key: string; name: string; icon?: string; color?: string; sprintLengthDays?: number }) => api<Project>('POST', '/projects', b),
-    onSuccess: () => qc.invalidateQueries({ queryKey: keys.projects }),
+    onSuccess: () => invalidateWork(qc),
   })
 }
 
@@ -88,7 +92,8 @@ export function useUpdateProject() {
   return useMutation({
     mutationFn: ({ id, ...b }: { id: number } & Partial<Pick<Project, 'name' | 'icon' | 'color' | 'sprintLengthDays' | 'archived'>>) =>
       api<Project>('PATCH', `/projects/${id}`, b),
-    onSuccess: () => qc.invalidateQueries({ queryKey: keys.projects }),
+    // Archiving changes Today, search and boards too; invalidateWork covers projects as well.
+    onSuccess: () => invalidateWork(qc),
   })
 }
 
@@ -140,8 +145,9 @@ export function useUpdateTask() {
     onMutate: async ({ id, ...fields }) => {
       await Promise.all(TASK_CACHES.map((k) => qc.cancelQueries({ queryKey: [k] })))
       const snapshot = TASK_CACHES.flatMap((k) => qc.getQueriesData({ queryKey: [k] }))
+      const before = findCachedTask(qc, id)
       // Status and sprint changes follow the same server rules as a move.
-      const patch = { ...fields, ...movePatch(fields, findCachedTask(qc, id), cachedCompletedSprint(qc)) }
+      const patch = { ...fields, ...movePatch(fields, before, cachedCompletedSprint(qc)) }
       for (const k of TASK_CACHES) qc.setQueriesData({ queryKey: [k] }, (d: unknown) => patchTaskIn(d, id, patch))
       return { snapshot }
     },
@@ -369,7 +375,11 @@ export function useLabelMutations() {
 export function useLogout() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: () => api<void>('POST', '/auth/logout'),
+    // A 401 means the session was already gone (expired, or signed out elsewhere): signed out.
+    mutationFn: () =>
+      api<void>('POST', '/auth/logout').catch((e: unknown) => {
+        if (!(e instanceof ApiError && e.status === 401)) throw e
+      }),
     onSuccess: () => {
       qc.setQueryData<AuthState>(keys.auth, { needsSetup: false, authenticated: false })
       qc.removeQueries({ predicate: (q) => q.queryKey[0] !== keys.auth[0] })

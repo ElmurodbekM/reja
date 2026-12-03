@@ -6,6 +6,7 @@ import { ApiError } from '../api/client'
 import { useCreateProject, useProjects, useUpdateProject } from '../api/hooks'
 import type { Project } from '../api/types'
 import { useT, type TKey } from '../i18n'
+import { useBackdropClose } from '../lib/backdrop'
 import { DEFAULT_PROJECT_ICON, PROJECT_ICONS } from '../lib/projectIcons'
 import { sanitizeKey, suggestKey } from '../lib/projectKey'
 
@@ -28,6 +29,7 @@ type Props = { mode: 'create' | 'edit'; project?: Project; onClose: () => void }
 export function ProjectDialog({ mode, project, onClose }: Props) {
   const t = useT()
   const ref = useRef<HTMLDialogElement>(null)
+  const backdrop = useBackdropClose(() => ref.current?.close())
   const titleId = useId()
   const navigate = useNavigate()
   const location = useLocation()
@@ -101,7 +103,7 @@ export function ProjectDialog({ mode, project, onClose }: Props) {
       ref={ref}
       aria-labelledby={titleId}
       onClose={onClose}
-      onClick={(e) => e.target === e.currentTarget && ref.current?.close()}
+      {...backdrop}
       className="m-auto w-[min(440px,calc(100vw-32px))] rounded-[14px] bg-card p-0 text-fg shadow-pop"
     >
       <form onSubmit={submit} className="p-6">

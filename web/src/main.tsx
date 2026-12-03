@@ -4,7 +4,7 @@ import { BrowserRouter } from 'react-router'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { Toaster } from 'sonner'
 import App from './App'
-import { getLang, setLang } from './i18n'
+import { applyLang } from './i18n'
 import { applyTheme, getTheme, useResolvedTheme } from './lib/theme'
 import './index.css'
 
@@ -16,7 +16,7 @@ function ThemedToaster() {
   return <Toaster position="bottom-right" theme={useResolvedTheme()} />
 }
 
-setLang(getLang())
+applyLang()
 applyTheme(getTheme())
 
 createRoot(document.getElementById('root')!).render(

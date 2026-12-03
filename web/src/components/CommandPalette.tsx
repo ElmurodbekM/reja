@@ -6,6 +6,7 @@ import { toast } from 'sonner'
 import { useLogout, useProjects, useSearch } from '../api/hooks'
 import type { Project, Task } from '../api/types'
 import { useT } from '../i18n'
+import { useBackdropClose } from '../lib/backdrop'
 import { projectIcon } from '../lib/projectIcons'
 import { modKey, useShortcut, useTaskListNavigation } from '../lib/shortcuts'
 import { applyTheme, useResolvedTheme } from '../lib/theme'
@@ -67,6 +68,7 @@ const itemCls =
 export function CommandPalette({ onClose, onNewTask }: { onClose: () => void; onNewTask: () => void }) {
   const t = useT()
   const ref = useRef<HTMLDialogElement>(null)
+  const backdrop = useBackdropClose(() => run())
   const returnFocus = useRef<Element | null>(null)
   const after = useRef<(() => void) | null>(null)
   const navigate = useNavigate()
@@ -178,7 +180,7 @@ export function CommandPalette({ onClose, onNewTask }: { onClose: () => void; on
       ref={ref}
       aria-label={t('palette.label')}
       onClose={onDialogClose}
-      onClick={(e) => e.target === e.currentTarget && run()}
+      {...backdrop}
       className="mx-auto mt-[12vh] mb-auto w-[min(620px,calc(100vw-24px))] overflow-hidden rounded-[14px] bg-card p-0 text-fg shadow-pop"
     >
       <Command label={t('palette.label')} shouldFilter={false} loop value={selected} onValueChange={setPicked}>

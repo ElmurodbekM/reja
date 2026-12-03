@@ -1,6 +1,7 @@
 import { X } from 'lucide-react'
 import { useEffect, useId, useRef, type FormEvent, type ReactNode } from 'react'
 import { useT } from '../i18n'
+import { useBackdropClose } from '../lib/backdrop'
 
 export const fieldCls =
   'w-full rounded-lg border border-line bg-bg px-3 py-2 text-[13px] outline-none transition-[border-color,box-shadow] focus:border-focus focus:ring-3 focus:ring-focus/20'
@@ -25,6 +26,7 @@ type Props = {
 export function FormDialog({ title, submitLabel, busy, error, onSubmit, onClose, children }: Props) {
   const t = useT()
   const ref = useRef<HTMLDialogElement>(null)
+  const backdrop = useBackdropClose(() => ref.current?.close())
   const titleId = useId()
 
   useEffect(() => {
@@ -45,7 +47,7 @@ export function FormDialog({ title, submitLabel, busy, error, onSubmit, onClose,
       ref={ref}
       aria-labelledby={titleId}
       onClose={onClose}
-      onClick={(e) => e.target === e.currentTarget && ref.current?.close()}
+      {...backdrop}
       className="m-auto w-[min(420px,calc(100vw-32px))] rounded-[14px] bg-card p-0 text-fg shadow-pop"
     >
       <form onSubmit={submit} className="p-6">

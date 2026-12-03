@@ -7,7 +7,8 @@ import { EmptyState } from '../components/EmptyState'
 import { useProjectDialog } from '../components/ProjectDialog'
 import { TaskRow } from '../components/TaskRow'
 import { useLang, useT, type TKey } from '../i18n'
-import { localToday, longDate } from '../lib/dates'
+import { longDate } from '../lib/dates'
+import { useLocalToday } from '../lib/useLocalToday'
 
 const GROUPS: { key: keyof TodayData; title: TKey }[] = [
   { key: 'overdue', title: 'today.overdue' },
@@ -53,6 +54,7 @@ export default function Today() {
   const [, setSearch] = useSearchParams()
   const projectsQ = useProjects()
   const todayQ = useToday()
+  const today = useLocalToday()
 
   const projects = new Map((projectsQ.data ?? []).map((p) => [p.id, p]))
   const hasProjects = (projectsQ.data ?? []).some((p) => !p.archived)
@@ -101,7 +103,7 @@ export default function Today() {
     <main className="mx-auto w-full max-w-[780px] px-4 pt-6 pb-16 sm:px-8 md:pt-10">
       <header className="mb-6 px-0.5">
         <h1 className="text-[22px] font-bold tracking-[-0.02em]">{t('today.title')}</h1>
-        <p className="mt-0.5 text-[12px] text-subtle">{longDate(localToday(), lang)}</p>
+        <p className="mt-0.5 text-[12px] text-subtle">{longDate(today, lang)}</p>
       </header>
       {body}
     </main>
