@@ -47,7 +47,9 @@ jobs:
           tags: |
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
-            type=raw,value=latest
+          # latest=auto: "latest" only for stable semver tags, never for prereleases (v1.2.0-rc.1).
+          flavor: |
+            latest=auto
       - uses: docker/build-push-action@v6
         with:
           context: .
