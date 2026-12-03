@@ -106,3 +106,21 @@ func TestHealthzStillWorks(t *testing.T) {
 		t.Fatalf("got %d %q", res.StatusCode, body)
 	}
 }
+
+func TestSecurityHeaders(t *testing.T) {
+	spa, api := spaServer(t), newServer(t)
+	for _, url := range []string{spa.URL + "/healthz", spa.URL + "/", api.URL + "/api/v1/auth/state"} {
+		res, _ := fetch(t, "GET", url)
+		path := strings.TrimPrefix(url, spa.URL)
+		for h, want := range map[string]string{
+			"X-Content-Type-Options":  "nosniff",
+			"X-Frame-Options":         "DENY",
+			"Content-Security-Policy": "frame-ancestors 'none'",
+			"Referrer-Policy":         "same-origin",
+		} {
+			if got := res.Header.Get(h); got != want {
+				t.Errorf("%s %s: got %q, want %q", path, h, got, want)
+			}
+		}
+	}
+}

@@ -10,6 +10,7 @@ import (
 	"github.com/ElmurodbekM/reja/internal/auth"
 	dbq "github.com/ElmurodbekM/reja/internal/db/sqlc"
 	"github.com/go-chi/chi/v5"
+	"github.com/go-chi/chi/v5/middleware"
 )
 
 // Deps are the dependencies shared by all handlers.
@@ -33,6 +34,7 @@ type server struct{ Deps }
 func NewRouter(d Deps) http.Handler {
 	s := &server{d}
 	r := chi.NewRouter()
+	r.Use(securityHeaders, middleware.Recoverer)
 	r.Get("/healthz", func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("ok")) })
 	r.Route("/api/v1", func(r chi.Router) {
 		r.Use(requireJSON)
@@ -79,6 +81,18 @@ func NewRouter(d Deps) http.Handler {
 		r.NotFound(spaHandler(d.Static).ServeHTTP)
 	}
 	return r
+}
+
+// securityHeaders forbids framing (clickjacking), MIME sniffing and cross-origin referrers.
+func securityHeaders(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		h := w.Header()
+		h.Set("X-Content-Type-Options", "nosniff")
+		h.Set("X-Frame-Options", "DENY")
+		h.Set("Content-Security-Policy", "frame-ancestors 'none'")
+		h.Set("Referrer-Policy", "same-origin")
+		next.ServeHTTP(w, r)
+	})
 }
 
 // requireJSON is the CSRF guard: mutations need Content-Type application/json, except an

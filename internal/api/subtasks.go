@@ -26,7 +26,7 @@ func (s *server) createSubtask(w http.ResponseWriter, r *http.Request) {
 		Title string `json:"title"`
 	}
 	if err := readJSON(r, &b); err != nil {
-		fail(w, validationError(err.Error()))
+		fail(w, r, validationError(err.Error()))
 		return
 	}
 	var out subtaskJSON
@@ -50,7 +50,7 @@ func (s *server) createSubtask(w http.ResponseWriter, r *http.Request) {
 		return touchTask(r.Context(), q, taskID)
 	})
 	if err != nil {
-		fail(w, err)
+		fail(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusCreated, out)
@@ -68,7 +68,7 @@ func (s *server) patchSubtask(w http.ResponseWriter, r *http.Request) {
 		Position *int64  `json:"position"`
 	}
 	if err := readJSON(r, &b); err != nil {
-		fail(w, validationError(err.Error()))
+		fail(w, r, validationError(err.Error()))
 		return
 	}
 	var out subtaskJSON
@@ -107,7 +107,7 @@ func (s *server) patchSubtask(w http.ResponseWriter, r *http.Request) {
 		return touchTask(ctx, q, st.TaskID)
 	})
 	if err != nil {
-		fail(w, err)
+		fail(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, out)
@@ -155,7 +155,7 @@ func (s *server) deleteSubtask(w http.ResponseWriter, r *http.Request) {
 		return touchTask(r.Context(), q, st.TaskID)
 	})
 	if err != nil {
-		fail(w, err)
+		fail(w, r, err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)

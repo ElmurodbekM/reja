@@ -2,6 +2,7 @@ package auth
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"strings"
 	"testing"
@@ -96,5 +97,31 @@ func TestPasswordLengthLimits(t *testing.T) {
 	}
 	if ok, _ := s.Check(ctx, strings.Repeat("a", 72)); !ok {
 		t.Fatal("72-byte password rejected")
+	}
+}
+
+func TestPruneExpired(t *testing.T) {
+	ctx := context.Background()
+	s := newService(t)
+	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	s.Now = func() time.Time { return now }
+	old, err := s.NewSession(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	now = now.Add(20 * 24 * time.Hour)
+	fresh, err := s.NewSession(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	now = now.Add(11 * 24 * time.Hour) // old expired one day ago, fresh still valid
+	if err := s.PruneExpired(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Q.GetSession(ctx, hashToken(old)); !errors.Is(err, sql.ErrNoRows) {
+		t.Fatalf("expired session row must be deleted, err = %v", err)
+	}
+	if ok, _ := s.Valid(ctx, fresh); !ok {
+		t.Fatal("unexpired session pruned")
 	}
 }

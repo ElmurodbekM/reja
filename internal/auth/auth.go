@@ -140,3 +140,9 @@ func (s *Service) DropSessions(ctx context.Context, keep string) error {
 	}
 	return s.Q.DeleteSessionsExcept(ctx, hashToken(keep))
 }
+
+// PruneExpired deletes sessions whose expiry has passed. Expired sessions are already rejected
+// by Valid; this only keeps the table from growing.
+func (s *Service) PruneExpired(ctx context.Context) error {
+	return s.Q.DeleteExpiredSessions(ctx, s.now().UTC().Format(sessionFormat))
+}

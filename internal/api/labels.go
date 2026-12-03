@@ -31,7 +31,7 @@ func isUnique(err error) bool {
 func (s *server) listLabels(w http.ResponseWriter, r *http.Request) {
 	rows, err := s.Q.ListLabels(r.Context())
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "internal", "database error")
+		serverError(w, r, err)
 		return
 	}
 	out := make([]labelJSON, 0, len(rows))
@@ -69,7 +69,7 @@ func (s *server) createLabel(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "internal", "database error")
+		serverError(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusCreated, toLabelJSON(l))
@@ -87,7 +87,7 @@ func (s *server) patchLabel(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "internal", "database error")
+		serverError(w, r, err)
 		return
 	}
 	var b struct {
@@ -120,7 +120,7 @@ func (s *server) patchLabel(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "internal", "database error")
+		serverError(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, toLabelJSON(updated))
@@ -136,11 +136,11 @@ func (s *server) deleteLabel(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "not_found", "label not found")
 		return
 	} else if err != nil {
-		writeError(w, http.StatusInternalServerError, "internal", "database error")
+		serverError(w, r, err)
 		return
 	}
 	if err := s.Q.DeleteLabel(r.Context(), id); err != nil { // task_labels rows cascade
-		writeError(w, http.StatusInternalServerError, "internal", "database error")
+		serverError(w, r, err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)

@@ -48,7 +48,7 @@ func (s *server) exportData(w http.ResponseWriter, r *http.Request) {
 	// One read transaction so the document is a consistent snapshot.
 	tx, err := s.DB.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
 	if err != nil {
-		fail(w, err)
+		fail(w, r, err)
 		return
 	}
 	defer tx.Rollback() //nolint:errcheck // read-only
@@ -59,7 +59,7 @@ func (s *server) exportData(w http.ResponseWriter, r *http.Request) {
 		Tasks: []taskJSON{}, Subtasks: []subtaskJSON{},
 	}
 	if err := readExport(ctx, tx, &doc); err != nil {
-		fail(w, err)
+		fail(w, r, err)
 		return
 	}
 	w.Header().Set("Content-Disposition", `attachment; filename="reja-export.json"`)
@@ -205,35 +205,35 @@ func (s *server) importData(w http.ResponseWriter, r *http.Request) {
 		if errors.Is(err, io.EOF) {
 			msg = "request body is empty"
 		}
-		fail(w, validationError(msg))
+		fail(w, r, validationError(msg))
 		return
 	}
 	if dec.More() {
-		fail(w, validationError("invalid JSON: unexpected trailing data"))
+		fail(w, r, validationError("invalid JSON: unexpected trailing data"))
 		return
 	}
 	if doc.Version != exportVersion {
-		fail(w, validationError(fmt.Sprintf("unsupported export version %d", doc.Version)))
+		fail(w, r, validationError(fmt.Sprintf("unsupported export version %d", doc.Version)))
 		return
 	}
 	// A document missing a section must not silently wipe that data.
 	if doc.Projects == nil || doc.Labels == nil || doc.Sprints == nil || doc.Tasks == nil || doc.Subtasks == nil {
-		fail(w, validationError("projects, labels, sprints, tasks and subtasks arrays are all required"))
+		fail(w, r, validationError("projects, labels, sprints, tasks and subtasks arrays are all required"))
 		return
 	}
 
 	tx, err := s.DB.BeginTx(r.Context(), nil)
 	if err != nil {
-		fail(w, err)
+		fail(w, r, err)
 		return
 	}
 	defer tx.Rollback() //nolint:errcheck // no-op after commit
 	if err := replaceAll(r.Context(), tx, &doc); err != nil {
-		fail(w, err)
+		fail(w, r, err)
 		return
 	}
 	if err := tx.Commit(); err != nil {
-		fail(w, err)
+		fail(w, r, err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)

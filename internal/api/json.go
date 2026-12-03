@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 )
 
@@ -31,6 +32,18 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 
 func writeError(w http.ResponseWriter, status int, code, msg string) {
 	writeJSON(w, status, errorEnvelope{errorBody{code, msg}})
+}
+
+// serverError logs err with the request method and path (never the body) and answers 500
+// "database error". Every unexpected failure goes through here so it shows up in the log.
+func serverError(w http.ResponseWriter, r *http.Request, err error) {
+	internalError(w, r, err, "database error")
+}
+
+// internalError is serverError with a custom client-facing message.
+func internalError(w http.ResponseWriter, r *http.Request, err error, msg string) {
+	log.Printf("%s %s: %v", r.Method, r.URL.Path, err)
+	writeError(w, http.StatusInternalServerError, "internal", msg)
 }
 
 // readJSON decodes the request body into dst, rejecting unknown fields and trailing data.

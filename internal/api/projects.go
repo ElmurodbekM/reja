@@ -64,7 +64,7 @@ func (s *server) loadProject(w http.ResponseWriter, r *http.Request, name string
 		return p, false
 	}
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "internal", "database error")
+		serverError(w, r, err)
 		return p, false
 	}
 	return p, true
@@ -85,7 +85,7 @@ func (s *server) listProjects(w http.ResponseWriter, r *http.Request) {
 	}
 	rows, err := s.Q.ListProjects(r.Context(), include)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "internal", "database error")
+		serverError(w, r, err)
 		return
 	}
 	out := make([]projectJSON, 0, len(rows))
@@ -147,7 +147,7 @@ func (s *server) createProject(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusConflict, "conflict", "project key already exists")
 			return
 		}
-		writeError(w, http.StatusInternalServerError, "internal", "database error")
+		serverError(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusCreated, toProjectJSON(p))
@@ -212,7 +212,7 @@ func (s *server) patchProject(w http.ResponseWriter, r *http.Request) {
 	}
 	updated, err := s.Q.UpdateProject(r.Context(), arg)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "internal", "database error")
+		serverError(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, toProjectJSON(updated))

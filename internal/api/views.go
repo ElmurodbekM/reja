@@ -60,17 +60,17 @@ func (s *server) tasksJSON(ctx context.Context, rows []dbq.Task) ([]taskJSON, er
 func (s *server) today(w http.ResponseWriter, r *http.Request) {
 	date := r.URL.Query().Get("date")
 	if _, err := parseDate("date", date); err != nil {
-		fail(w, err)
+		fail(w, r, err)
 		return
 	}
 	rows, err := s.Q.ListTodayCandidates(r.Context(), sql.NullString{String: date, Valid: true})
 	if err != nil {
-		fail(w, err)
+		fail(w, r, err)
 		return
 	}
 	all, err := s.tasksJSON(r.Context(), rows)
 	if err != nil {
-		fail(w, err)
+		fail(w, r, err)
 		return
 	}
 	// Candidates arrive sorted; each task lands in the first group it qualifies for.
@@ -114,12 +114,12 @@ func (s *server) board(w http.ResponseWriter, r *http.Request) {
 		})
 	}
 	if err != nil {
-		fail(w, err)
+		fail(w, r, err)
 		return
 	}
 	tasks, err := s.tasksJSON(ctx, rows)
 	if err != nil {
-		fail(w, err)
+		fail(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"sprint": sprint, "tasks": tasks})
@@ -170,12 +170,12 @@ func (s *server) search(w http.ResponseWriter, r *http.Request) {
 		if key, num, ok := parseTaskKey(q); ok {
 			t, err := s.Q.GetTaskByKey(ctx, dbq.GetTaskByKeyParams{Key: key, Number: num})
 			if err != nil && !errors.Is(err, sql.ErrNoRows) {
-				fail(w, err)
+				fail(w, r, err)
 				return
 			}
 			if err == nil {
 				if p, err := s.Q.GetProject(ctx, t.ProjectID); err != nil {
-					fail(w, err)
+					fail(w, r, err)
 					return
 				} else if p.Archived == 0 {
 					rows = append(rows, t)
@@ -186,7 +186,7 @@ func (s *server) search(w http.ResponseWriter, r *http.Request) {
 	if match := ftsQuery(q); match != "" {
 		found, err := s.searchFTS(ctx, match)
 		if err != nil {
-			fail(w, err)
+			fail(w, r, err)
 			return
 		}
 		for _, t := range found {
@@ -200,7 +200,7 @@ func (s *server) search(w http.ResponseWriter, r *http.Request) {
 	}
 	out, err := s.tasksJSON(ctx, rows)
 	if err != nil {
-		fail(w, err)
+		fail(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, out)

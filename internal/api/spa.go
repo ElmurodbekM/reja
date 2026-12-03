@@ -3,6 +3,7 @@ package api
 import (
 	"io"
 	"io/fs"
+	"log"
 	"net/http"
 	"path"
 	"strings"
@@ -49,6 +50,7 @@ func serveFile(w http.ResponseWriter, r *http.Request, static fs.FS, name string
 	if !ok {
 		b, err := io.ReadAll(f)
 		if err != nil {
+			log.Printf("%s %s: %v", r.Method, r.URL.Path, err)
 			http.Error(w, "read error", http.StatusInternalServerError)
 			return
 		}

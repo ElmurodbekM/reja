@@ -41,13 +41,13 @@ type conflictError string
 func (e conflictError) Error() string { return string(e) }
 
 // failSprint is fail plus 409 for conflictError.
-func failSprint(w http.ResponseWriter, err error) {
+func failSprint(w http.ResponseWriter, r *http.Request, err error) {
 	var ce conflictError
 	switch {
 	case errors.As(err, &ce):
 		writeError(w, http.StatusConflict, "conflict", ce.Error())
 	default:
-		fail(w, err)
+		fail(w, r, err)
 	}
 }
 
@@ -83,12 +83,12 @@ func (s *server) listSprints(w http.ResponseWriter, r *http.Request) {
 	switch state {
 	case "", "planned", "active", "completed":
 	default:
-		fail(w, validationError("state must be planned, active or completed"))
+		fail(w, r, validationError("state must be planned, active or completed"))
 		return
 	}
 	rows, err := s.Q.ListSprintsWithCounts(r.Context(), dbq.ListSprintsWithCountsParams{Pid: p.ID, State: state})
 	if err != nil {
-		fail(w, err)
+		fail(w, r, err)
 		return
 	}
 	out := make([]sprintJSON, 0, len(rows))
@@ -117,7 +117,7 @@ func (s *server) createSprint(w http.ResponseWriter, r *http.Request) {
 		Goal *string `json:"goal"`
 	}
 	if err := readJSON(r, &b); err != nil {
-		fail(w, validationError(err.Error()))
+		fail(w, r, validationError(err.Error()))
 		return
 	}
 	var name, goal string
@@ -137,7 +137,7 @@ func (s *server) createSprint(w http.ResponseWriter, r *http.Request) {
 		return err
 	})
 	if err != nil {
-		fail(w, err)
+		fail(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusCreated, out)
@@ -156,7 +156,7 @@ func (s *server) patchSprint(w http.ResponseWriter, r *http.Request) {
 		EndDate   Optional[string] `json:"endDate"`
 	}
 	if err := readJSON(r, &b); err != nil {
-		fail(w, validationError(err.Error()))
+		fail(w, r, validationError(err.Error()))
 		return
 	}
 	var out sprintJSON
@@ -197,7 +197,7 @@ func (s *server) patchSprint(w http.ResponseWriter, r *http.Request) {
 		return err
 	})
 	if err != nil {
-		fail(w, err)
+		fail(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, out)
@@ -229,7 +229,7 @@ func (s *server) deleteSprint(w http.ResponseWriter, r *http.Request) {
 		return q.DeleteSprint(r.Context(), id)
 	})
 	if err != nil {
-		failSprint(w, err)
+		failSprint(w, r, err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -247,18 +247,18 @@ func (s *server) startSprint(w http.ResponseWriter, r *http.Request) {
 		EndDate   *string `json:"endDate"`
 	}
 	if err := readJSON(r, &b); err != nil {
-		fail(w, validationError(err.Error()))
+		fail(w, r, validationError(err.Error()))
 		return
 	}
 	today, err := parseDate("today", b.Today)
 	if err != nil {
-		fail(w, err)
+		fail(w, r, err)
 		return
 	}
 	start := today
 	if b.StartDate != nil {
 		if start, err = parseDate("startDate", *b.StartDate); err != nil {
-			fail(w, err)
+			fail(w, r, err)
 			return
 		}
 	}
@@ -266,12 +266,12 @@ func (s *server) startSprint(w http.ResponseWriter, r *http.Request) {
 	var end time.Time
 	if b.EndDate != nil {
 		if end, err = parseDate("endDate", *b.EndDate); err != nil {
-			fail(w, err)
+			fail(w, r, err)
 			return
 		}
 		endSet = true
 		if end.Before(start) {
-			fail(w, validationError("endDate must not be before startDate"))
+			fail(w, r, validationError("endDate must not be before startDate"))
 			return
 		}
 	}
@@ -311,7 +311,7 @@ func (s *server) startSprint(w http.ResponseWriter, r *http.Request) {
 		return err
 	})
 	if err != nil {
-		failSprint(w, err)
+		failSprint(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, out)
@@ -328,15 +328,15 @@ func (s *server) completeSprint(w http.ResponseWriter, r *http.Request) {
 		CarryOver string `json:"carryOver"`
 	}
 	if err := readJSON(r, &b); err != nil {
-		fail(w, validationError(err.Error()))
+		fail(w, r, validationError(err.Error()))
 		return
 	}
 	if _, err := parseDate("today", b.Today); err != nil {
-		fail(w, err)
+		fail(w, r, err)
 		return
 	}
 	if b.CarryOver != "next" && b.CarryOver != "backlog" {
-		fail(w, validationError("carryOver must be next or backlog"))
+		fail(w, r, validationError("carryOver must be next or backlog"))
 		return
 	}
 	var completed sprintJSON
@@ -388,7 +388,7 @@ func (s *server) completeSprint(w http.ResponseWriter, r *http.Request) {
 		return nil
 	})
 	if err != nil {
-		failSprint(w, err)
+		failSprint(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"completed": completed, "next": next})

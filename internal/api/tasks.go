@@ -28,8 +28,9 @@ type validationError string
 
 func (e validationError) Error() string { return string(e) }
 
-// fail writes the response matching err: 400 for validationError, 404 for sql.ErrNoRows, else 500.
-func fail(w http.ResponseWriter, err error) {
+// fail writes the response matching err: 400 for validationError, 404 for sql.ErrNoRows, else
+// 500 (logged).
+func fail(w http.ResponseWriter, r *http.Request, err error) {
 	var ve validationError
 	switch {
 	case errors.As(err, &ve):
@@ -37,7 +38,7 @@ func fail(w http.ResponseWriter, err error) {
 	case errors.Is(err, sql.ErrNoRows):
 		writeError(w, http.StatusNotFound, "not_found", "not found")
 	default:
-		writeError(w, http.StatusInternalServerError, "internal", "database error")
+		serverError(w, r, err)
 	}
 }
 
@@ -241,7 +242,7 @@ func (s *server) listTasks(w http.ResponseWriter, r *http.Request) {
 	arg := dbq.ListTasksParams{Pid: p.ID, Priority: -1}
 	if v := qs.Get("status"); v != "" {
 		if err := validStatus(v); err != nil {
-			fail(w, err)
+			fail(w, r, err)
 			return
 		}
 		arg.Status = v
@@ -249,7 +250,7 @@ func (s *server) listTasks(w http.ResponseWriter, r *http.Request) {
 	if v := qs.Get("priority"); v != "" {
 		n, err := strconv.ParseInt(v, 10, 64)
 		if err != nil || validPriority(n) != nil {
-			fail(w, validationError("priority must be 0-4"))
+			fail(w, r, validationError("priority must be 0-4"))
 			return
 		}
 		arg.Priority = n
@@ -257,7 +258,7 @@ func (s *server) listTasks(w http.ResponseWriter, r *http.Request) {
 	if v := qs.Get("label"); v != "" {
 		n, err := strconv.ParseInt(v, 10, 64)
 		if err != nil || n <= 0 {
-			fail(w, validationError("label must be a label id"))
+			fail(w, r, validationError("label must be a label id"))
 			return
 		}
 		arg.LabelID = n
@@ -269,7 +270,7 @@ func (s *server) listTasks(w http.ResponseWriter, r *http.Request) {
 	default:
 		n, err := strconv.ParseInt(v, 10, 64)
 		if err != nil || n <= 0 {
-			fail(w, validationError("sprint must be a sprint id, backlog or active"))
+			fail(w, r, validationError("sprint must be a sprint id, backlog or active"))
 			return
 		}
 		arg.SprintMode, arg.SprintID = "id", sql.NullInt64{Int64: n, Valid: true}
@@ -278,18 +279,18 @@ func (s *server) listTasks(w http.ResponseWriter, r *http.Request) {
 	switch sortBy {
 	case "", "rank", "priority", "due", "created", "updated":
 	default:
-		fail(w, validationError("sort must be rank, priority, due, created or updated"))
+		fail(w, r, validationError("sort must be rank, priority, due, created or updated"))
 		return
 	}
 	rows, err := s.Q.ListTasks(r.Context(), arg)
 	if err != nil {
-		fail(w, err)
+		fail(w, r, err)
 		return
 	}
 	sortTasks(rows, sortBy)
 	pairs, err := s.Q.ListProjectTaskLabels(r.Context(), p.ID)
 	if err != nil {
-		fail(w, err)
+		fail(w, r, err)
 		return
 	}
 	labels := map[int64][]int64{}
@@ -347,14 +348,14 @@ func (s *server) createTask(w http.ResponseWriter, r *http.Request) {
 		LabelIDs    []int64 `json:"labelIds"`
 	}
 	if err := readJSON(r, &b); err != nil {
-		fail(w, validationError(err.Error()))
+		fail(w, r, validationError(err.Error()))
 		return
 	}
 	now := time.Now().UTC().Format(time.RFC3339)
 	t := dbq.Task{ProjectID: p.ID, Status: "backlog", CreatedAt: now, UpdatedAt: now}
 	var err error
 	if t.Title, err = validTitle(b.Title); err != nil {
-		fail(w, err)
+		fail(w, r, err)
 		return
 	}
 	if b.Description != nil {
@@ -362,25 +363,25 @@ func (s *server) createTask(w http.ResponseWriter, r *http.Request) {
 	}
 	if b.Priority != nil {
 		if err := validPriority(*b.Priority); err != nil {
-			fail(w, err)
+			fail(w, r, err)
 			return
 		}
 		t.Priority = *b.Priority
 	}
 	if b.DueDate != nil {
 		if t.DueDate, err = parseDueDate(*b.DueDate); err != nil {
-			fail(w, err)
+			fail(w, r, err)
 			return
 		}
 	}
 	if b.Status != nil {
 		if err := validStatus(*b.Status); err != nil {
-			fail(w, err)
+			fail(w, r, err)
 			return
 		}
 		// A new task has no sprint yet, so setStatus does not touch the database here.
 		if err := setStatus(r.Context(), s.Q, &t, *b.Status, now); err != nil {
-			fail(w, err)
+			fail(w, r, err)
 			return
 		}
 	}
@@ -413,7 +414,7 @@ func (s *server) createTask(w http.ResponseWriter, r *http.Request) {
 		return err
 	})
 	if err != nil {
-		fail(w, err)
+		fail(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusCreated, created)
@@ -444,17 +445,17 @@ func (s *server) getTask(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusNotFound, "not_found", "task not found")
 			return
 		}
-		fail(w, err)
+		fail(w, r, err)
 		return
 	}
 	tj, err := s.loadTask(r.Context(), s.Q, t.ID)
 	if err != nil {
-		fail(w, err)
+		fail(w, r, err)
 		return
 	}
 	subs, err := s.Q.ListSubtasks(r.Context(), t.ID)
 	if err != nil {
-		fail(w, err)
+		fail(w, r, err)
 		return
 	}
 	out := taskDetailJSON{taskJSON: tj, Subtasks: make([]subtaskJSON, 0, len(subs))}
@@ -480,7 +481,7 @@ func (s *server) patchTask(w http.ResponseWriter, r *http.Request) {
 		LabelIDs    Optional[[]int64] `json:"labelIds"`
 	}
 	if err := readJSON(r, &b); err != nil {
-		fail(w, validationError(err.Error()))
+		fail(w, r, validationError(err.Error()))
 		return
 	}
 	var out taskJSON
@@ -545,7 +546,7 @@ func (s *server) patchTask(w http.ResponseWriter, r *http.Request) {
 		return err
 	})
 	if err != nil {
-		fail(w, err)
+		fail(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, out)
@@ -566,11 +567,11 @@ func (s *server) deleteTask(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if _, err := s.Q.GetTask(r.Context(), id); err != nil {
-		fail(w, err)
+		fail(w, r, err)
 		return
 	}
 	if err := s.Q.DeleteTask(r.Context(), id); err != nil {
-		fail(w, err)
+		fail(w, r, err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -603,7 +604,7 @@ func (s *server) moveTask(w http.ResponseWriter, r *http.Request) {
 		AfterID  *int64          `json:"afterId"`
 	}
 	if err := readJSON(r, &b); err != nil {
-		fail(w, validationError(err.Error()))
+		fail(w, r, validationError(err.Error()))
 		return
 	}
 	var out taskJSON
@@ -652,7 +653,7 @@ func (s *server) moveTask(w http.ResponseWriter, r *http.Request) {
 		return err
 	})
 	if err != nil {
-		fail(w, err)
+		fail(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, out)

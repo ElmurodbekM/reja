@@ -58,16 +58,28 @@ func serve(args []string) error {
 	}
 	defer d.Close()
 	q := dbq.New(d)
+	authSvc := &auth.Service{Q: q}
+	if err := authSvc.PruneExpired(context.Background()); err != nil {
+		log.Printf("prune expired sessions: %v", err)
+	}
 	static, err := fs.Sub(web.Dist, "dist")
 	if err != nil {
 		return err
 	}
 	handler := api.NewRouter(api.Deps{
-		DB: d, Q: q, Auth: &auth.Service{Q: q},
+		DB: d, Q: q, Auth: authSvc,
 		Static: static, LoginFailDelay: time.Second,
 	})
 
-	srv := &http.Server{Addr: fmt.Sprintf(":%d", cfg.Port), Handler: handler, ReadHeaderTimeout: 10 * time.Second}
+	// Generous read/write timeouts: an import may upload up to 50 MB over a slow link.
+	srv := &http.Server{
+		Addr:              fmt.Sprintf(":%d", cfg.Port),
+		Handler:           handler,
+		ReadHeaderTimeout: 10 * time.Second,
+		ReadTimeout:       120 * time.Second,
+		WriteTimeout:      120 * time.Second,
+		IdleTimeout:       120 * time.Second,
+	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()

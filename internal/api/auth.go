@@ -2,6 +2,7 @@ package api
 
 import (
 	"errors"
+	"log"
 	"net/http"
 	"sync"
 	"time"
@@ -46,7 +47,7 @@ func setSessionCookie(w http.ResponseWriter, r *http.Request, token string, maxA
 func (s *server) startSession(w http.ResponseWriter, r *http.Request) bool {
 	token, err := s.Auth.NewSession(r.Context())
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "internal", "could not create session")
+		internalError(w, r, err, "could not create session")
 		return false
 	}
 	setSessionCookie(w, r, token, auth.SessionTTL)
@@ -60,7 +61,7 @@ type passwordBody struct {
 func (s *server) authState(w http.ResponseWriter, r *http.Request) {
 	need, err := s.Auth.NeedsSetup(r.Context())
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "internal", "database error")
+		serverError(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]bool{"needsSetup": need, "authenticated": s.authenticated(r)})
@@ -76,7 +77,7 @@ func (s *server) authSetup(w http.ResponseWriter, r *http.Request) {
 	defer authMu.Unlock()
 	need, err := s.Auth.NeedsSetup(r.Context())
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "internal", "database error")
+		serverError(w, r, err)
 		return
 	}
 	if !need {
@@ -84,7 +85,7 @@ func (s *server) authSetup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := s.Auth.SetPassword(r.Context(), b.Password); err != nil {
-		writeSetPasswordError(w, err)
+		writeSetPasswordError(w, r, err)
 		return
 	}
 	if s.startSession(w, r) {
@@ -111,12 +112,15 @@ func (s *server) authLogin(w http.ResponseWriter, r *http.Request) {
 	}
 	ok, err := s.checkPassword(r, b.Password)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "internal", "database error")
+		serverError(w, r, err)
 		return
 	}
 	if !ok {
 		writeError(w, http.StatusUnauthorized, "unauthorized", "wrong password")
 		return
+	}
+	if err := s.Auth.PruneExpired(r.Context()); err != nil { // housekeeping; never blocks sign-in
+		log.Printf("%s %s: prune expired sessions: %v", r.Method, r.URL.Path, err)
 	}
 	if s.startSession(w, r) {
 		w.WriteHeader(http.StatusNoContent)
@@ -140,7 +144,7 @@ func (s *server) authPassword(w http.ResponseWriter, r *http.Request) {
 	}
 	ok, err := s.checkPassword(r, b.Current)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "internal", "database error")
+		serverError(w, r, err)
 		return
 	}
 	if !ok {
@@ -148,20 +152,20 @@ func (s *server) authPassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := s.Auth.SetPassword(r.Context(), b.New); err != nil {
-		writeSetPasswordError(w, err)
+		writeSetPasswordError(w, r, err)
 		return
 	}
 	if err := s.Auth.DropSessions(r.Context(), s.sessionToken(r)); err != nil {
-		writeError(w, http.StatusInternalServerError, "internal", "database error")
+		serverError(w, r, err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func writeSetPasswordError(w http.ResponseWriter, err error) {
+func writeSetPasswordError(w http.ResponseWriter, r *http.Request, err error) {
 	if errors.Is(err, auth.ErrWeakPassword) || errors.Is(err, auth.ErrPasswordTooLong) {
 		writeError(w, http.StatusBadRequest, "validation", err.Error())
 		return
 	}
-	writeError(w, http.StatusInternalServerError, "internal", "could not set password")
+	internalError(w, r, err, "could not set password")
 }
