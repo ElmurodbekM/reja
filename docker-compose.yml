@@ -1,0 +1,11 @@
+services:
+  reja:
+    image: ghcr.io/elmurodbekm/reja:latest
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    volumes:
+      - reja-data:/data
+
+volumes:
+  reja-data:
