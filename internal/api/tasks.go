@@ -138,17 +138,31 @@ func setSprint(ctx context.Context, q *dbq.Queries, task *dbq.Task, sprintID *in
 	return nil
 }
 
-// setStatus changes the status in memory and maintains closedAt.
-func setStatus(task *dbq.Task, status, now string) {
+// setStatus changes the status in memory and maintains closedAt. A task that leaves done while
+// it sits in a completed sprint goes back to the backlog (sprint_id NULL): completed sprints hold
+// only finished work and accept no open tasks. q may be transaction-bound.
+func setStatus(ctx context.Context, q *dbq.Queries, task *dbq.Task, status, now string) error {
 	if task.Status == status {
-		return
+		return nil
 	}
+	wasDone := task.Status == "done"
 	task.Status = status
 	if status == "done" {
 		task.ClosedAt = sql.NullString{String: now, Valid: true}
-	} else {
-		task.ClosedAt = sql.NullString{}
+		return nil
 	}
+	task.ClosedAt = sql.NullString{}
+	if !wasDone || !task.SprintID.Valid {
+		return nil
+	}
+	sp, err := q.GetSprintByID(ctx, task.SprintID.Int64)
+	if err != nil {
+		return err
+	}
+	if sp.State == "completed" {
+		task.SprintID = sql.NullInt64{}
+	}
+	return nil
 }
 
 func (s *server) inTx(ctx context.Context, fn func(q *dbq.Queries) error) error {
@@ -364,7 +378,11 @@ func (s *server) createTask(w http.ResponseWriter, r *http.Request) {
 			fail(w, err)
 			return
 		}
-		setStatus(&t, *b.Status, now)
+		// A new task has no sprint yet, so setStatus does not touch the database here.
+		if err := setStatus(r.Context(), s.Q, &t, *b.Status, now); err != nil {
+			fail(w, err)
+			return
+		}
 	}
 	var created taskJSON
 	err = s.inTx(r.Context(), func(q *dbq.Queries) error {
@@ -498,7 +516,9 @@ func (s *server) patchTask(w http.ResponseWriter, r *http.Request) {
 			if err := validStatus(*b.Status); err != nil {
 				return err
 			}
-			setStatus(&t, *b.Status, now)
+			if err := setStatus(r.Context(), q, &t, *b.Status, now); err != nil {
+				return err
+			}
 		}
 		if b.SprintID.Set {
 			var sid *int64
@@ -597,7 +617,9 @@ func (s *server) moveTask(w http.ResponseWriter, r *http.Request) {
 			if err := validStatus(*b.Status); err != nil {
 				return err
 			}
-			setStatus(&t, *b.Status, now)
+			if err := setStatus(r.Context(), q, &t, *b.Status, now); err != nil {
+				return err
+			}
 		}
 		if b.SprintID.Set {
 			var sid *int64

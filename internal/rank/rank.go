@@ -26,6 +26,11 @@ func digit(s string, i int) int {
 
 // Between returns a rank strictly between a and b. An empty string means unbounded on
 // that side. When both are set, a must sort before b.
+//
+// Preconditions (not checked here): a and b consist only of base-62 digits and do not end in
+// '0', and a < b when both are set. Every rank in the database satisfies this because ranks are
+// only produced by Between itself or accepted by import after validation (api rankRe), and
+// handlers reject a move whose neighbors are out of order before calling Between.
 func Between(a, b string) string {
 	if b == "" && a != "" {
 		return after(a)

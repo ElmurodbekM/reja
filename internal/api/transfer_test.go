@@ -227,3 +227,22 @@ func TestImportRejectsIncompleteDocument(t *testing.T) {
 		t.Fatalf("empty import: %d", r.StatusCode)
 	}
 }
+
+func TestImportRejectsInvalidRank(t *testing.T) {
+	b := newClient(t)
+	seed(t, b)
+	before := exportOf(t, b)
+	for _, bad := range []string{"a~", "A0", "0", "a b"} {
+		doc := exportOf(t, b)
+		doc["tasks"].([]any)[0].(map[string]any)["rank"] = bad
+		r := b.do("POST", "/import", doc)
+		if r.StatusCode != 400 {
+			t.Errorf("rank %q: status %d", bad, r.StatusCode)
+		} else if e := decode[errBody](t, r); e.Error.Code != "validation" {
+			t.Errorf("rank %q: code %q", bad, e.Error.Code)
+		}
+	}
+	if !reflect.DeepEqual(before, exportOf(t, b)) {
+		t.Fatal("data changed after rejected imports")
+	}
+}

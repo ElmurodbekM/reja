@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"regexp"
 	"time"
 )
 
@@ -15,6 +16,10 @@ const (
 	exportVersion = 1
 	maxImportBody = 50 << 20
 )
+
+// rankRe matches ranks rank.Between can work with: base-62 digits, not ending in '0' (a trailing
+// zero leaves no room before the rank). Import is the only way foreign ranks enter the database.
+var rankRe = regexp.MustCompile(`^[0-9A-Za-z]*[1-9A-Za-z]$`)
 
 type exportSprint struct {
 	ID        int64   `json:"id"`
@@ -322,8 +327,8 @@ func replaceAll(ctx context.Context, tx *sql.Tx, doc *exportDoc) error {
 		if err := validPriority(t.Priority); err != nil {
 			return reject("task", t.ID, err)
 		}
-		if t.Rank == "" {
-			return reject("task", t.ID, validationError("rank is required"))
+		if !rankRe.MatchString(t.Rank) {
+			return reject("task", t.ID, validationError("rank must be base-62 digits without a trailing 0"))
 		}
 		if next, ok := projectNext[t.ProjectID]; ok && (t.Number < 1 || t.Number >= next) {
 			return reject("task", t.ID, validationError("number must be below the project's nextNumber"))

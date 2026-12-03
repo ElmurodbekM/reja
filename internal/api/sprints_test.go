@@ -385,3 +385,52 @@ func TestTaskListSprintFilters(t *testing.T) {
 		}
 	}
 }
+
+func TestReopenedTaskLeavesCompletedSprint(t *testing.T) {
+	for _, via := range []string{"patch", "move"} {
+		t.Run(via, func(t *testing.T) {
+			c := newClient(t)
+			p := newProject(t, c)
+			s, ts := seedSprint(t, c, p.ID)
+			if _, code := completeSprint(t, c, s.ID, map[string]any{"today": "2026-12-08", "carryOver": "backlog"}); code != 200 {
+				t.Fatalf("complete: %d", code)
+			}
+			var got taskResp
+			switch via {
+			case "patch":
+				r, code := patchTask(t, c, ts[0].ID, map[string]any{"status": "todo"})
+				if code != 200 {
+					t.Fatalf("patch: %d", code)
+				}
+				got = *r
+			case "move":
+				r := c.do("POST", fmt.Sprintf("/tasks/%d/move", ts[0].ID), map[string]any{"status": "in_progress"})
+				if r.StatusCode != 200 {
+					t.Fatalf("move: %d", r.StatusCode)
+				}
+				got = decode[taskResp](t, r)
+			}
+			if got.SprintID != nil || got.ClosedAt != nil {
+				t.Fatalf("reopened task must return to the backlog: %+v", got)
+			}
+			// The completed sprint keeps only done tasks: the other done task stays.
+			list := sprintList(t, c, p.ID, "?state=completed")
+			if len(list) != 1 || list[0].TaskCount != 1 || list[0].DoneCount != 1 {
+				t.Fatalf("completed sprint counts: %+v", list)
+			}
+			if other := taskDetail(t, c, ts[1].Key); other.SprintID == nil || *other.SprintID != s.ID {
+				t.Fatalf("other done task must stay in the completed sprint: %+v", other)
+			}
+		})
+	}
+}
+
+func TestReopenedTaskInActiveSprintStays(t *testing.T) {
+	c := newClient(t)
+	p := newProject(t, c)
+	s, ts := seedSprint(t, c, p.ID)
+	got, code := patchTask(t, c, ts[0].ID, map[string]any{"status": "todo"})
+	if code != 200 || got.SprintID == nil || *got.SprintID != s.ID {
+		t.Fatalf("active sprint task must stay: %d %+v", code, got)
+	}
+}
