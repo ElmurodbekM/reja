@@ -45,6 +45,29 @@ func toProjectJSON(p dbq.Project) projectJSON {
 	return projectJSON{p.ID, p.Key, p.Name, p.Icon, p.Color, p.SprintLengthDays, p.Archived != 0, p.NextNumber, p.CreatedAt}
 }
 
+// projectView is the API form of a project: the stored fields plus derived ones. The export
+// format uses projectJSON alone, so derived values are never exported or imported.
+type projectView struct {
+	projectJSON
+	OpenCount int64 `json:"openCount"` // tasks not done
+}
+
+// projectView builds the API form of p, counting its open tasks.
+func (s *server) projectView(r *http.Request, p dbq.Project) (projectView, error) {
+	n, err := s.Q.CountOpenTasks(r.Context(), p.ID)
+	return projectView{toProjectJSON(p), n}, err
+}
+
+// writeProject answers status with the API form of p.
+func (s *server) writeProject(w http.ResponseWriter, r *http.Request, status int, p dbq.Project) {
+	v, err := s.projectView(r, p)
+	if err != nil {
+		serverError(w, r, err)
+		return
+	}
+	writeJSON(w, status, v)
+}
+
 // pathID parses a positive integer URL parameter.
 func pathID(r *http.Request, name string) (int64, bool) {
 	id, err := strconv.ParseInt(chi.URLParam(r, name), 10, 64)
@@ -88,9 +111,18 @@ func (s *server) listProjects(w http.ResponseWriter, r *http.Request) {
 		serverError(w, r, err)
 		return
 	}
-	out := make([]projectJSON, 0, len(rows))
+	counts, err := s.Q.ListOpenCounts(r.Context())
+	if err != nil {
+		serverError(w, r, err)
+		return
+	}
+	open := make(map[int64]int64, len(counts))
+	for _, c := range counts {
+		open[c.ProjectID] = c.OpenCount
+	}
+	out := make([]projectView, 0, len(rows))
 	for _, p := range rows {
-		out = append(out, toProjectJSON(p))
+		out = append(out, projectView{toProjectJSON(p), open[p.ID]})
 	}
 	writeJSON(w, http.StatusOK, out)
 }
@@ -150,7 +182,7 @@ func (s *server) createProject(w http.ResponseWriter, r *http.Request) {
 		serverError(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusCreated, toProjectJSON(p))
+	s.writeProject(w, r, http.StatusCreated, p)
 }
 
 func (s *server) patchProject(w http.ResponseWriter, r *http.Request) {
@@ -215,5 +247,5 @@ func (s *server) patchProject(w http.ResponseWriter, r *http.Request) {
 		serverError(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, toProjectJSON(updated))
+	s.writeProject(w, r, http.StatusOK, updated)
 }

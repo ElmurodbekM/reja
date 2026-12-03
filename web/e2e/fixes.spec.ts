@@ -84,12 +84,28 @@ test('Today follows the date when a tab comes back after midnight', async ({ pag
   await apiJSON(page.request, 'PATCH', `/tasks/${task.id}`, { status: 'done' })
 })
 
-test('archiving a project refreshes Today at once', async ({ page }) => {
+test('sidebar open count follows task changes; archiving updates Today at once', async ({ page }) => {
   const project = await fxs(page.request)
   const task = await apiJSON<Task>(page.request, 'POST', `/projects/${project.id}/tasks`, { title: 'Archive with project', status: 'in_progress' })
+  // A second open task keeps the count above zero (a zero count is not shown).
+  await apiJSON<Task>(page.request, 'POST', `/projects/${project.id}/tasks`, { title: 'Keeps the count visible' })
+  const start = (await apiJSON<Project[]>(page.request, 'GET', '/projects')).find((p) => p.key === 'FXS')!.openCount
   await page.goto('/')
+  const link = sidebar(page).getByRole('link', { name: /Fixes/ })
+  await expect(link).toContainText(String(start))
+  const row = region(page, en['today.inProgress']).locator(`[data-task-row="${task.key}"]`)
+  await expect(row).toBeVisible()
+
+  // Finishing a task lowers the count; reopening raises it again.
+  await row.getByRole('button', { name: en['task.markDone'] }).click()
+  await expect(link).toContainText(String(start - 1))
+  await apiJSON(page.request, 'PATCH', `/tasks/${task.id}`, { status: 'in_progress' })
+  await page.reload()
+  await expect(link).toContainText(String(start))
+
+  // Archive from the sidebar while Today is on screen: the task leaves Today without a reload.
   await expect(region(page, en['today.inProgress']).locator(`[data-task-row="${task.key}"]`)).toBeVisible()
-  await sidebar(page).getByRole('link', { name: /Fixes/ }).hover()
+  await link.hover()
   await sidebar(page).getByRole('button', { name: en['project.editNamed'].replace('{name}', 'Fixes') }).click()
   const todayRefetch = page.waitForRequest((r) => r.url().includes('/api/v1/today'))
   await page.getByRole('dialog', { name: en['project.edit'] }).getByRole('button', { name: en['project.archive'] }).click()

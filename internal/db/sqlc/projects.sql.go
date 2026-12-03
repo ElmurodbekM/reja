@@ -9,6 +9,17 @@ import (
 	"context"
 )
 
+const countOpenTasks = `-- name: CountOpenTasks :one
+SELECT CAST(COUNT(*) AS INTEGER) FROM tasks WHERE project_id = ? AND status <> 'done'
+`
+
+func (q *Queries) CountOpenTasks(ctx context.Context, projectID int64) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countOpenTasks, projectID)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const createProject = `-- name: CreateProject :one
 INSERT INTO projects (key, name, icon, color, sprint_length_days, created_at)
 VALUES (?, ?, ?, ?, ?, ?)
@@ -67,6 +78,39 @@ func (q *Queries) GetProject(ctx context.Context, id int64) (Project, error) {
 		&i.CreatedAt,
 	)
 	return i, err
+}
+
+const listOpenCounts = `-- name: ListOpenCounts :many
+SELECT project_id, CAST(COUNT(*) AS INTEGER) AS open_count
+FROM tasks WHERE status <> 'done' GROUP BY project_id
+`
+
+type ListOpenCountsRow struct {
+	ProjectID int64
+	OpenCount int64
+}
+
+func (q *Queries) ListOpenCounts(ctx context.Context) ([]ListOpenCountsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listOpenCounts)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListOpenCountsRow
+	for rows.Next() {
+		var i ListOpenCountsRow
+		if err := rows.Scan(&i.ProjectID, &i.OpenCount); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listProjects = `-- name: ListProjects :many

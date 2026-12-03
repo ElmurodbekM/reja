@@ -13,6 +13,7 @@ type projectResp struct {
 	SprintLengthDays int
 	Archived         bool
 	NextNumber       int
+	OpenCount        *int
 	CreatedAt        string
 }
 
@@ -168,5 +169,34 @@ func TestProjectsRequireSession(t *testing.T) {
 	c := newAnonClient(t)
 	if r := c.do("GET", "/projects", nil); r.StatusCode != 401 {
 		t.Fatalf("want 401, got %d", r.StatusCode)
+	}
+}
+
+func TestProjectOpenCount(t *testing.T) {
+	c := newClient(t)
+	p := newProject(t, c)
+	if p.OpenCount == nil || *p.OpenCount != 0 {
+		t.Fatalf("create: openCount %v", p.OpenCount)
+	}
+	createTask(t, c, p.ID, map[string]any{"title": "a"})
+	createTask(t, c, p.ID, map[string]any{"title": "b", "status": "in_progress"})
+	createTask(t, c, p.ID, map[string]any{"title": "c", "status": "done"})
+	other := createProject(t, c, map[string]any{"key": "OTH", "name": "Other"})
+	createTask(t, c, other.ID, map[string]any{"title": "x"})
+	r := c.do("GET", "/projects", nil)
+	list := decode[[]projectResp](t, r)
+	counts := map[string]int{}
+	for _, x := range list {
+		if x.OpenCount == nil {
+			t.Fatalf("list: openCount missing for %s", x.Key)
+		}
+		counts[x.Key] = *x.OpenCount
+	}
+	if counts["ELM"] != 2 || counts["OTH"] != 1 {
+		t.Fatalf("list counts: %v", counts)
+	}
+	r = c.do("PATCH", fmt.Sprintf("/projects/%d", p.ID), map[string]any{"name": "Renamed"})
+	if got := decode[projectResp](t, r); got.OpenCount == nil || *got.OpenCount != 2 {
+		t.Fatalf("patch: openCount %v", got.OpenCount)
 	}
 }

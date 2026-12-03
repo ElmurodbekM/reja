@@ -246,3 +246,15 @@ func TestImportRejectsInvalidRank(t *testing.T) {
 		t.Fatal("data changed after rejected imports")
 	}
 }
+
+func TestExportOmitsOpenCount(t *testing.T) {
+	b := newClient(t)
+	seed(t, b)
+	doc := exportOf(t, b)
+	if _, ok := doc["projects"].([]any)[0].(map[string]any)["openCount"]; ok {
+		t.Fatal("openCount is derived and must not be exported")
+	}
+	if r := b.do("POST", "/import", doc); r.StatusCode != 204 {
+		t.Fatalf("re-import: %d", r.StatusCode)
+	}
+}

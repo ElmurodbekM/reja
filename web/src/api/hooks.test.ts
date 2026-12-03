@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { applyMove, applySubtaskPatch, isCompletedSprint, moveInTaskList, movePatch, patchTaskIn, recountSprint } from './hooks'
-import type { Sprint, Subtask, Task } from './types'
+import { applyMove, applySubtaskPatch, isCompletedSprint, moveInTaskList, movePatch, patchTaskIn, recountProjects, recountSprint } from './hooks'
+import type { Project, Sprint, Subtask, Task } from './types'
 
 const task = (id: number, status: Task['status'] = 'todo') => ({ id, key: `ELM-${id}`, status }) as Task
 
@@ -142,3 +142,17 @@ describe('isCompletedSprint', () => {
   })
 })
 
+describe('recountProjects', () => {
+  const projects = [{ id: 1, openCount: 3 }, { id: 2, openCount: 1 }] as Project[]
+  it('finishing a task lowers its project count only', () => {
+    const out = recountProjects(projects, 1, 'todo', 'done')
+    expect(out.map((p) => p.openCount)).toEqual([2, 1])
+    expect(out[1]).toBe(projects[1])
+  })
+  it('reopening a task raises the count', () => {
+    expect(recountProjects(projects, 2, 'done', 'in_progress')[1].openCount).toBe(2)
+  })
+  it('open-to-open changes keep the same list', () => {
+    expect(recountProjects(projects, 1, 'todo', 'in_progress')).toBe(projects)
+  })
+})

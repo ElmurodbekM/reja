@@ -143,12 +143,14 @@ export function useUpdateTask() {
   return useMutation({
     mutationFn: ({ id, ...b }: TaskPatch) => api<Task>('PATCH', `/tasks/${id}`, b),
     onMutate: async ({ id, ...fields }) => {
-      await Promise.all(TASK_CACHES.map((k) => qc.cancelQueries({ queryKey: [k] })))
-      const snapshot = TASK_CACHES.flatMap((k) => qc.getQueriesData({ queryKey: [k] }))
+      const caches = [...TASK_CACHES, 'projects'] as const
+      await Promise.all(caches.map((k) => qc.cancelQueries({ queryKey: [k] })))
+      const snapshot = caches.flatMap((k) => qc.getQueriesData({ queryKey: [k] }))
       const before = findCachedTask(qc, id)
       // Status and sprint changes follow the same server rules as a move.
       const patch = { ...fields, ...movePatch(fields, before, cachedCompletedSprint(qc)) }
       for (const k of TASK_CACHES) qc.setQueriesData({ queryKey: [k] }, (d: unknown) => patchTaskIn(d, id, patch))
+      recountCachedProjects(qc, before, patch)
       return { snapshot }
     },
     onError: (_e, _v, ctx) => ctx?.snapshot.forEach(([key, data]) => qc.setQueryData(key, data)),
@@ -192,6 +194,19 @@ export function recountSprint(sprint: Sprint, before: Placement, after: Placemen
   const [t1, d1] = weight(after)
   if (t0 === t1 && d0 === d1) return sprint
   return { ...sprint, taskCount: sprint.taskCount + t1 - t0, doneCount: sprint.doneCount + d1 - d0 }
+}
+
+/** Project lists with the open-task count of `projectId` adjusted for a task going from `before` to `after` status. */
+export function recountProjects(projects: Project[], projectId: number, before: Task['status'], after: Task['status']): Project[] {
+  const delta = (before === 'done' ? 1 : 0) - (after === 'done' ? 1 : 0)
+  if (delta === 0) return projects
+  return projects.map((p) => (p.id === projectId ? { ...p, openCount: Math.max(0, p.openCount + delta) } : p))
+}
+
+/** Applies recountProjects to every cached project list (sidebar counts update with the task). */
+function recountCachedProjects(qc: QueryClient, before: Task | undefined, patch: Partial<Task>) {
+  if (!before || patch.status === undefined) return
+  qc.setQueriesData<Project[]>({ queryKey: ['projects'] }, (d) => (Array.isArray(d) ? recountProjects(d, before.projectId, before.status, patch.status!) : d))
 }
 
 /** The cached copy of task `id` (from any task list, board data, Today groups or a task detail), if there is one. */
@@ -238,7 +253,7 @@ export function movePatch(
 }
 
 const MOVE_KEY = ['moveTask'] as const
-const MOVE_CACHES = [...TASK_CACHES, 'sprints'] as const
+const MOVE_CACHES = [...TASK_CACHES, 'sprints', 'projects'] as const
 
 /**
  * Moves a task (status, sprint, position) optimistically: board data and rank-ordered task lists
@@ -267,6 +282,7 @@ export function useMoveTask() {
       }
       qc.setQueriesData<Sprint[]>({ queryKey: ['sprints'] }, (d) => d?.map(recount))
       for (const k of ['today', 'task'] as const) qc.setQueriesData({ queryKey: [k] }, (d: unknown) => patchTaskIn(d, move.id, patch))
+      recountCachedProjects(qc, before, patch)
       return { snapshot }
     },
     // Mutation-level, not per-mutate: TanStack only runs mutate() callbacks for an observer's

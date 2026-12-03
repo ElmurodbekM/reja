@@ -1,7 +1,7 @@
 import { Pencil, Plus, Search, Settings, Sun } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { NavLink, useLocation } from 'react-router'
-import { useProjects, useTasks, useToday } from '../api/hooks'
+import { useProjects, useToday } from '../api/hooks'
 import type { Project } from '../api/types'
 import { useT } from '../i18n'
 import { projectIcon } from '../lib/projectIcons'
@@ -33,8 +33,7 @@ function NavItem({ to, end, active, children, onNavigate }: { to: string; end?: 
 function ProjectItem({ project, onNavigate }: { project: Project; onNavigate?: () => void }) {
   const t = useT()
   const openDialog = useProjectDialog()
-  const { data: tasks } = useTasks(project.id)
-  const open = tasks?.filter((x) => x.status !== 'done').length
+  const open = project.openCount
   const Icon = projectIcon(project.icon)
   // Any tab of the project (board, backlog, all tasks) marks it active.
   const { pathname } = useLocation()

@@ -13,3 +13,10 @@ RETURNING *;
 UPDATE projects SET name = ?, icon = ?, color = ?, sprint_length_days = ?, archived = ?
 WHERE id = ?
 RETURNING *;
+
+-- name: ListOpenCounts :many
+SELECT project_id, CAST(COUNT(*) AS INTEGER) AS open_count
+FROM tasks WHERE status <> 'done' GROUP BY project_id;
+
+-- name: CountOpenTasks :one
+SELECT CAST(COUNT(*) AS INTEGER) FROM tasks WHERE project_id = ? AND status <> 'done';
