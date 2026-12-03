@@ -57,6 +57,8 @@ export const ru: Record<keyof typeof en, string> = {
   'panel.priority': 'Приоритет',
   'panel.due': 'Срок',
   'panel.labels': 'Метки',
+  'panel.sprint': 'Спринт',
+  'panel.sprintBacklog': 'Бэклог',
   'panel.description': 'Описание',
   'panel.editDescription': 'Изменить описание',
   'panel.descriptionPlaceholder': 'Добавьте описание… Поддерживается Markdown.',

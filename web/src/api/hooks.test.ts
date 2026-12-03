@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applyMove, applySubtaskPatch, moveInTaskList, movePatch, patchTaskIn, recountSprint } from './hooks'
+import { applyMove, applySubtaskPatch, isCompletedSprint, moveInTaskList, movePatch, patchTaskIn, recountSprint } from './hooks'
 import type { Sprint, Subtask, Task } from './types'
 
 const task = (id: number, status: Task['status'] = 'todo') => ({ id, key: `ELM-${id}`, status }) as Task
@@ -115,5 +115,29 @@ describe('movePatch', () => {
     { name: 'unknown cached task: no status guess', move: { id: 1, sprintId: 7 }, before: undefined, want: { sprintId: 7 } },
   ])('$name', ({ move, before, want }) => {
     expect(movePatch(move, before && { status: before })).toEqual(want)
+  })
+})
+
+describe('movePatch with completed sprints', () => {
+  // Mirrors the server: a task that leaves done while in a completed sprint returns to the backlog.
+  const completed = (id: number) => id === 3
+  it.each([
+    { name: 'reopened task leaves a completed sprint', move: { id: 1, status: 'todo' as const }, before: { status: 'done' as const, sprintId: 3 }, want: { status: 'todo', sprintId: null } },
+    { name: 'reopened task stays in an open sprint', move: { id: 1, status: 'in_progress' as const }, before: { status: 'done' as const, sprintId: 4 }, want: { status: 'in_progress' } },
+    { name: 'a task already open is not moved', move: { id: 1, status: 'in_progress' as const }, before: { status: 'todo' as const, sprintId: 3 }, want: { status: 'in_progress' } },
+    { name: 'an explicit sprint wins', move: { id: 1, status: 'todo' as const, sprintId: 4 }, before: { status: 'done' as const, sprintId: 3 }, want: { status: 'todo', sprintId: 4 } },
+    { name: 'staying done keeps the sprint', move: { id: 1, status: 'done' as const }, before: { status: 'done' as const, sprintId: 3 }, want: { status: 'done' } },
+  ])('$name', ({ move, before, want }) => {
+    expect(movePatch(move, before, completed)).toEqual(want)
+  })
+})
+
+describe('isCompletedSprint', () => {
+  it('reads sprint states from cached sprint lists', () => {
+    const lists = [[{ id: 3, state: 'completed' }, { id: 4, state: 'active' }] as Sprint[], undefined]
+    const completed = isCompletedSprint(lists)
+    expect(completed(3)).toBe(true)
+    expect(completed(4)).toBe(false)
+    expect(completed(99)).toBe(false)
   })
 })

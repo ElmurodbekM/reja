@@ -1,10 +1,10 @@
-import { ChevronRight, Minus, Pencil, SearchX, Trash2, TriangleAlert, X } from 'lucide-react'
+import { CalendarRange, ChevronRight, Inbox, Minus, Pencil, SearchX, Trash2, TriangleAlert, X } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 import { ApiError } from '../api/client'
-import { useDeleteTask, useProjects, useTask, useUpdateTask, type TaskPatch } from '../api/hooks'
-import type { Status, Task } from '../api/types'
+import { useDeleteTask, useProjects, useSprints, useTask, useUpdateTask, type TaskPatch } from '../api/hooks'
+import type { Sprint, Status, Task } from '../api/types'
 import { useLang, useT } from '../i18n'
 import { dueLabel, localDate, localToday } from '../lib/dates'
 import { isTypingTarget, leaveField } from '../lib/focus'
@@ -15,6 +15,7 @@ import { LabelPicker } from './LabelPicker'
 import { Markdown } from './Markdown'
 import { PRIORITY_MARKS } from './PriorityMark'
 import { SelectMenu, type MenuOption } from './Popover'
+import { sprintName } from './SprintHeader'
 import { StatusCircle } from './StatusCircle'
 import { SubtaskList } from './SubtaskList'
 
@@ -23,7 +24,7 @@ const STATUSES: Status[] = ['backlog', 'todo', 'in_progress', 'done']
 const PRIORITIES: Task['priority'][] = [0, 1, 2, 3, 4]
 const EXIT_MS = 200
 
-type Menu = 'status' | 'priority' | 'labels' | null
+type Menu = 'status' | 'priority' | 'sprint' | 'labels' | null
 
 /**
  * Task detail sheet, mounted once in Layout and driven by `?task=KEY`: slides in from the right
@@ -130,6 +131,7 @@ function PanelBody({ taskKey, onClose }: { taskKey: string; onClose: () => void 
   const lang = useLang()
   const q = useTask(taskKey)
   const { data: projects } = useProjects()
+  const { data: sprints } = useSprints(q.data?.projectId ?? 0)
   const update = useUpdateTask()
   const del = useDeleteTask()
   const [menu, setMenu] = useState<Menu>(null)
@@ -298,6 +300,7 @@ function PanelBody({ taskKey, onClose }: { taskKey: string; onClose: () => void 
               {...menuProps('priority')}
             />
           </Property>
+          <SprintProperty task={task} sprints={sprints} onSave={(sprintId) => save({ sprintId })} {...menuProps('sprint')} />
           <Property label={t('panel.due')} shortcut="D">
             <DuePicker value={task.dueDate} done={task.status === 'done'} inputRef={dueRef} onSave={(dueDate) => save({ dueDate })} />
           </Property>
@@ -324,18 +327,69 @@ function PanelBody({ taskKey, onClose }: { taskKey: string; onClose: () => void 
   )
 }
 
-function Property({ label, shortcut, children }: { label: string; shortcut: string; children: ReactNode }) {
+type SprintPropertyProps = {
+  task: Task
+  sprints: Sprint[] | undefined
+  onSave: (sprintId: number | null) => void
+  open: boolean
+  onOpenChange: (open: boolean) => void
+}
+
+/**
+ * The task's sprint: Backlog or one of the project's planned/active sprints. Without open sprints
+ * there is nothing to choose, so the row only shows a current (completed) sprint, read-only.
+ */
+function SprintProperty({ task, sprints, onSave, open, onOpenChange }: SprintPropertyProps) {
+  const t = useT()
+  const openSprints = (sprints ?? []).filter((s) => s.state !== 'completed')
+  const current = sprints?.find((s) => s.id === task.sprintId)
+  const label = t('panel.sprint')
+  const sprintIcon = <CalendarRange size={14} className="text-muted" aria-hidden />
+  if (openSprints.length === 0) {
+    if (!current) return null
+    return (
+      <Property label={label}>
+        <span className="inline-flex h-7 items-center gap-2 px-2 text-[13px] text-muted">
+          {sprintIcon}
+          {sprintName(current, t)}
+        </span>
+      </Property>
+    )
+  }
+  const options: MenuOption<string>[] = [
+    { value: 'backlog', label: t('panel.sprintBacklog'), icon: <Inbox size={14} className="text-muted" aria-hidden /> },
+    ...openSprints.map((s) => ({ value: `s${s.id}`, label: sprintName(s, t), icon: sprintIcon })),
+  ]
+  // A completed current sprint is shown as the value but cannot be picked again.
+  if (current && current.state === 'completed') options.push({ value: `s${current.id}`, label: sprintName(current, t), icon: sprintIcon })
+  return (
+    <Property label={label}>
+      <SelectMenu
+        label={label}
+        value={task.sprintId == null ? 'backlog' : `s${task.sprintId}`}
+        options={options}
+        onChange={(v) => onSave(v === 'backlog' ? null : Number(v.slice(1)))}
+        open={open}
+        onOpenChange={onOpenChange}
+      />
+    </Property>
+  )
+}
+
+function Property({ label, shortcut, children }: { label: string; shortcut?: string; children: ReactNode }) {
   const t = useT()
   return (
     <div className="flex min-h-9 items-center gap-2">
       <div className="flex w-24 shrink-0 items-center justify-between pr-2 pl-2.5 md:w-28 text-[12.5px] text-muted">
         <span>{label}</span>
-        <kbd
-          title={t('panel.shortcut', { key: shortcut })}
-          className="rounded border border-line px-1 font-sans text-[10px] leading-4 text-subtle max-md:hidden"
-        >
-          {shortcut}
-        </kbd>
+        {shortcut && (
+          <kbd
+            title={t('panel.shortcut', { key: shortcut })}
+            className="rounded border border-line px-1 font-sans text-[10px] leading-4 text-subtle max-md:hidden"
+          >
+            {shortcut}
+          </kbd>
+        )}
       </div>
       <div className="min-w-0 flex-1">{children}</div>
     </div>

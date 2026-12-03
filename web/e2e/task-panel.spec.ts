@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
 import { en } from '../src/i18n/en'
-import type { Project, Task, TaskDetail } from '../src/api/types'
+import type { Project, Sprint, Task, TaskDetail } from '../src/api/types'
 
 test.use({ locale: 'en-US' })
 
@@ -221,4 +221,28 @@ test('an unsaved title edit survives switching to another task', async ({ page }
   }, b.key)
   await expect(panelFor(page, b.key).getByRole('textbox', { name: en['panel.title'] })).toHaveValue('Switch to')
   await expect.poll(async () => (await apiJSON<Task>(page.request, 'GET', `/tasks/${a.key}`)).title).toBe('Edited before switching')
+})
+
+// This test owns project key FIX.
+test('sprint can be set from the panel and the task shows in that sprint', async ({ page }) => {
+  const project = await apiJSON<Project>(page.request, 'POST', '/projects', { key: 'FIX', name: 'Panel sprint', color: '#16a34a' })
+  await apiJSON<Sprint>(page.request, 'POST', `/projects/${project.id}/sprints`, {})
+  const task = await apiJSON<Task>(page.request, 'POST', `/projects/${project.id}/tasks`, { title: 'Plan me' })
+  expect(task.sprintId).toBeNull()
+
+  await page.goto(`/p/FIX/backlog?task=${task.key}`)
+  const panel = panelFor(page, task.key)
+  const sprintButton = panel.getByRole('button', { name: new RegExp(`^${en['panel.sprint']}:`) })
+  await expect(sprintButton).toContainText(en['panel.sprintBacklog'])
+  await sprintButton.click()
+  await panel.getByRole('option', { name: 'Sprint 1' }).click()
+  await expect(sprintButton).toContainText('Sprint 1')
+  // The server's rule (backlog status + sprint = todo) shows at once in the status field.
+  await expect(panel.getByRole('button', { name: new RegExp(`^${en['panel.status']}:`) })).toContainText(en['status.todo'])
+  await expect.poll(async () => (await apiJSON<Task>(page.request, 'GET', `/tasks/${task.key}`)).status).toBe('todo')
+
+  await panel.getByRole('button', { name: en['common.close'] }).click()
+  const sprint1 = page.getByRole('region', { name: 'Sprint 1', exact: true })
+  await expect(sprint1.locator(`[data-task-row="${task.key}"]`)).toBeVisible()
+  await expect(page.getByRole('region', { name: en['backlog.title'], exact: true }).locator(`[data-task-row="${task.key}"]`)).toHaveCount(0)
 })

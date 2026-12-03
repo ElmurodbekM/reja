@@ -55,6 +55,8 @@ export const en = {
   'panel.priority': 'Priority',
   'panel.due': 'Due date',
   'panel.labels': 'Labels',
+  'panel.sprint': 'Sprint',
+  'panel.sprintBacklog': 'Backlog',
   'panel.description': 'Description',
   'panel.editDescription': 'Edit description',
   'panel.descriptionPlaceholder': 'Add a description… Markdown works here.',

@@ -137,9 +137,11 @@ export function useUpdateTask() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: ({ id, ...b }: TaskPatch) => api<Task>('PATCH', `/tasks/${id}`, b),
-    onMutate: async ({ id, ...patch }) => {
+    onMutate: async ({ id, ...fields }) => {
       await Promise.all(TASK_CACHES.map((k) => qc.cancelQueries({ queryKey: [k] })))
       const snapshot = TASK_CACHES.flatMap((k) => qc.getQueriesData({ queryKey: [k] }))
+      // Status and sprint changes follow the same server rules as a move.
+      const patch = { ...fields, ...movePatch(fields, findCachedTask(qc, id), cachedCompletedSprint(qc)) }
       for (const k of TASK_CACHES) qc.setQueriesData({ queryKey: [k] }, (d: unknown) => patchTaskIn(d, id, patch))
       return { snapshot }
     },
@@ -186,25 +188,46 @@ export function recountSprint(sprint: Sprint, before: Placement, after: Placemen
   return { ...sprint, taskCount: sprint.taskCount + t1 - t0, doneCount: sprint.doneCount + d1 - d0 }
 }
 
-/** The cached copy of task `id` (from any task list or board data), if there is one. */
+/** The cached copy of task `id` (from any task list, board data, Today groups or a task detail), if there is one. */
 function findCachedTask(qc: QueryClient, id: number): Task | undefined {
-  for (const [, d] of qc.getQueriesData<Task[] | BoardData>({ queryKey: ['tasks'] }).concat(qc.getQueriesData({ queryKey: ['board'] }))) {
-    const list = Array.isArray(d) ? d : d?.tasks
-    const t = list?.find((x) => x.id === id)
-    if (t) return t
+  for (const k of TASK_CACHES) {
+    for (const [, d] of qc.getQueriesData<Task[] | BoardData | TodayData | TaskDetail>({ queryKey: [k] })) {
+      if (!d) continue
+      const lists = Array.isArray(d) ? [d] : 'key' in d ? [[d]] : 'tasks' in d ? [d.tasks] : [d.overdue, d.dueToday, d.inProgress]
+      for (const list of lists) {
+        const t = list?.find((x) => x.id === id)
+        if (t) return t
+      }
+    }
   }
   return undefined
 }
 
+/** A lookup over cached sprint lists: is sprint `id` known to be completed? Unknown sprints are not. */
+export function isCompletedSprint(lists: (Sprint[] | undefined)[]): (id: number) => boolean {
+  const done = new Set(lists.flatMap((l) => l ?? []).filter((s) => s.state === 'completed').map((s) => s.id))
+  return (id) => done.has(id)
+}
+
+const cachedCompletedSprint = (qc: QueryClient) => isCompletedSprint(qc.getQueriesData<Sprint[]>({ queryKey: ['sprints'] }).map(([, d]) => d))
+
 /**
- * The task fields a move changes, for optimistic caches. Mirrors the server rule that a
- * backlog-status task getting a sprint becomes "todo" (unless the move sets a status itself).
+ * The task fields a move (or a status/sprint patch) changes, for optimistic caches. Mirrors the
+ * server rules: a backlog-status task getting a sprint becomes "todo" (unless the move sets a
+ * status itself), and a task leaving "done" while in a completed sprint returns to the backlog
+ * (unless the move sets a sprint itself).
  */
-export function movePatch(move: TaskMove, before: Pick<Task, 'status'> | undefined): Partial<Task> {
+export function movePatch(
+  move: Pick<TaskMove, 'status' | 'sprintId'>,
+  before: (Pick<Task, 'status'> & Partial<Pick<Task, 'sprintId'>>) | undefined,
+  completedSprint: (id: number) => boolean = () => false,
+): Partial<Task> {
   const patch: Partial<Task> = {}
   if (move.status !== undefined) patch.status = move.status
   if (move.sprintId !== undefined) patch.sprintId = move.sprintId
   if (move.sprintId != null && move.status === undefined && before?.status === 'backlog') patch.status = 'todo'
+  const reopened = before?.status === 'done' && move.status !== undefined && move.status !== 'done'
+  if (reopened && move.sprintId === undefined && before.sprintId != null && completedSprint(before.sprintId)) patch.sprintId = null
   return patch
 }
 
@@ -228,9 +251,9 @@ export function useMoveTask() {
       await Promise.all(MOVE_CACHES.map((k) => qc.cancelQueries({ queryKey: [k] })))
       const snapshot = MOVE_CACHES.flatMap((k) => qc.getQueriesData({ queryKey: [k] }))
       const before = findCachedTask(qc, move.id)
-      const patch = movePatch(move, before)
+      const patch = movePatch(move, before, cachedCompletedSprint(qc))
       // The move as the caches see it: with the status the server will derive.
-      const effective: TaskMove = { ...move, ...(patch.status !== undefined ? { status: patch.status } : {}) }
+      const effective: TaskMove = { ...move, ...(patch.status !== undefined ? { status: patch.status } : {}), ...(patch.sprintId !== undefined ? { sprintId: patch.sprintId } : {}) }
       const recount = (s: Sprint) => (before ? recountSprint(s, before, { ...before, ...patch }) : s)
       qc.setQueriesData<BoardData>({ queryKey: ['board'] }, (d) => (d ? { ...d, sprint: d.sprint && recount(d.sprint), tasks: applyMove(d.tasks, effective) } : d))
       for (const [key, d] of qc.getQueriesData<Task[]>({ queryKey: ['tasks'] })) {
