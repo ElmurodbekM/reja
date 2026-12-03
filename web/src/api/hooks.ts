@@ -153,13 +153,43 @@ export function applyMove(list: Task[], { id, beforeId, afterId, ...patch }: Tas
   return out
 }
 
+/** A move applied to a cached task list: rank-ordered lists are reordered, others only patched. */
+export function moveInTaskList(list: Task[], filters: TaskFilters | undefined, move: TaskMove): Task[] {
+  if (!filters?.sort || filters.sort === 'rank') return applyMove(list, move)
+  const { id, status, sprintId } = move
+  return patchTaskIn(list, id, { ...(status !== undefined ? { status } : {}), ...(sprintId !== undefined ? { sprintId } : {}) })
+}
+
+type Placement = Pick<Task, 'sprintId' | 'status'>
+
+/** A sprint's task/done counts after a task goes from `before` to `after` (sprint and status). */
+export function recountSprint(sprint: Sprint, before: Placement, after: Placement): Sprint {
+  const weight = (p: Placement) => (p.sprintId === sprint.id ? [1, p.status === 'done' ? 1 : 0] : [0, 0])
+  const [t0, d0] = weight(before)
+  const [t1, d1] = weight(after)
+  if (t0 === t1 && d0 === d1) return sprint
+  return { ...sprint, taskCount: sprint.taskCount + t1 - t0, doneCount: sprint.doneCount + d1 - d0 }
+}
+
+/** The cached copy of task `id` (from any task list or board data), if there is one. */
+function findCachedTask(qc: QueryClient, id: number): Task | undefined {
+  for (const [, d] of qc.getQueriesData<Task[] | BoardData>({ queryKey: ['tasks'] }).concat(qc.getQueriesData({ queryKey: ['board'] }))) {
+    const list = Array.isArray(d) ? d : d?.tasks
+    const t = list?.find((x) => x.id === id)
+    if (t) return t
+  }
+  return undefined
+}
+
 const MOVE_KEY = ['moveTask'] as const
+const MOVE_CACHES = [...TASK_CACHES, 'sprints'] as const
 
 /**
- * Moves a task (status, sprint, position) optimistically: board data is reordered and every
- * other cached copy patched at once; on error the snapshot is restored and an error toast shown. Moves run one at a
- * time in order, and caches are refetched only after the last queued move settles, so a
- * refetch never briefly undoes a move that is still waiting.
+ * Moves a task (status, sprint, position) optimistically: board data and rank-ordered task lists
+ * are reordered, other cached copies patched, and sprint counts adjusted at once; on error the
+ * snapshot is restored and an error toast shown. Moves run one at a time in order, and caches are
+ * refetched only after the last queued move settles, so a refetch never briefly undoes a move
+ * that is still waiting.
  */
 export function useMoveTask() {
   const qc = useQueryClient()
@@ -168,13 +198,19 @@ export function useMoveTask() {
     scope: { id: 'moveTask' },
     mutationFn: ({ id, ...b }: TaskMove) => api<Task>('POST', `/tasks/${id}/move`, b),
     onMutate: async (move) => {
-      await Promise.all(TASK_CACHES.map((k) => qc.cancelQueries({ queryKey: [k] })))
-      const snapshot = TASK_CACHES.flatMap((k) => qc.getQueriesData({ queryKey: [k] }))
+      await Promise.all(MOVE_CACHES.map((k) => qc.cancelQueries({ queryKey: [k] })))
+      const snapshot = MOVE_CACHES.flatMap((k) => qc.getQueriesData({ queryKey: [k] }))
       const patch: Partial<Task> = {}
       if (move.status !== undefined) patch.status = move.status
       if (move.sprintId !== undefined) patch.sprintId = move.sprintId
-      qc.setQueriesData<BoardData>({ queryKey: ['board'] }, (d) => (d ? { ...d, tasks: applyMove(d.tasks, move) } : d))
-      for (const k of ['today', 'tasks', 'task'] as const) qc.setQueriesData({ queryKey: [k] }, (d: unknown) => patchTaskIn(d, move.id, patch))
+      const before = findCachedTask(qc, move.id)
+      const recount = (s: Sprint) => (before ? recountSprint(s, before, { ...before, ...patch }) : s)
+      qc.setQueriesData<BoardData>({ queryKey: ['board'] }, (d) => (d ? { ...d, sprint: d.sprint && recount(d.sprint), tasks: applyMove(d.tasks, move) } : d))
+      for (const [key, d] of qc.getQueriesData<Task[]>({ queryKey: ['tasks'] })) {
+        if (d) qc.setQueryData(key, moveInTaskList(d, key[2] as TaskFilters | undefined, move))
+      }
+      qc.setQueriesData<Sprint[]>({ queryKey: ['sprints'] }, (d) => d?.map(recount))
+      for (const k of ['today', 'task'] as const) qc.setQueriesData({ queryKey: [k] }, (d: unknown) => patchTaskIn(d, move.id, patch))
       return { snapshot }
     },
     // Mutation-level, not per-mutate: TanStack only runs mutate() callbacks for an observer's

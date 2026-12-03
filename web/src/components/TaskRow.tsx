@@ -15,10 +15,12 @@ type Props = {
   onOpen: (task: Task) => void
   /** Hide the due pill (e.g. in Today's "Due today" group, where it is implied). */
   hideDue?: boolean
+  /** False when a focusable wrapper (e.g. a sortable row) already opens the task with Enter. */
+  tabbable?: boolean
 }
 
 /** One task line: project-color stripe, status circle, colored key, title, labels, priority, due pill. */
-export function TaskRow({ task, project, onOpen, hideDue }: Props) {
+export function TaskRow({ task, project, onOpen, hideDue, tabbable = true }: Props) {
   const t = useT()
   const lang = useLang()
   const update = useUpdateTask()
@@ -54,6 +56,7 @@ export function TaskRow({ task, project, onOpen, hideDue }: Props) {
       <StatusCircle status={status} color={color} onToggle={toggle} label={t(done ? 'task.markUndone' : 'task.markDone')} />
       <button
         type="button"
+        tabIndex={tabbable ? undefined : -1}
         onClick={() => onOpen(task)}
         className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 text-left outline-none after:absolute after:inset-0 after:rounded-card after:content-[''] focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-focus"
       >

@@ -1,4 +1,3 @@
-import { CalendarRange } from 'lucide-react'
 import { Navigate, Outlet, Route, Routes } from 'react-router'
 import { useAuthState } from './api/hooks'
 import { useT } from './i18n'
@@ -6,19 +5,13 @@ import Login from './pages/Login'
 import Setup from './pages/Setup'
 import Today from './pages/Today'
 import { Layout } from './components/Layout'
-import { EmptyState } from './components/EmptyState'
 import ProjectLayout from './pages/ProjectLayout'
+import ProjectBacklog from './pages/ProjectBacklog'
 import ProjectBoard from './pages/ProjectBoard'
 import ProjectTasks from './pages/ProjectTasks'
 
 function Splash({ text }: { text: string }) {
   return <div className="flex min-h-full items-center justify-center text-subtle">{text}</div>
-}
-
-/** Backlog tab until sprint planning lands. */
-function BacklogSoon() {
-  const t = useT()
-  return <EmptyState icon={CalendarRange} title={t('backlog.soonTitle')} text={t('backlog.soonText')} />
 }
 
 /** Boot gate: asks /auth/state and routes to /setup or /login when needed. */
@@ -48,7 +41,7 @@ export default function App() {
           <Route path="/p/:key" element={<ProjectLayout />}>
             <Route index element={<Navigate to="board" replace />} />
             <Route path="board" element={<ProjectBoard />} />
-            <Route path="backlog" element={<BacklogSoon />} />
+            <Route path="backlog" element={<ProjectBacklog />} />
             <Route path="tasks" element={<ProjectTasks />} />
           </Route>
         </Route>

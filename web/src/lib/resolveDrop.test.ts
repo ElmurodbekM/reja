@@ -1,9 +1,18 @@
 import { describe, expect, it } from 'vitest'
-import { dropMove, type Columns } from './boardDrop'
+import type { UniqueIdentifier } from '@dnd-kit/core'
+import type { Status } from '../api/types'
+import { boardMove, type Columns } from './boardDrop'
+import { resolveDrop } from './containerDrop'
+
+/** A board drop as the Board sends it: resolveDrop, then the move request (status only across columns). */
+function dropMove(items: Columns, active: number, over: UniqueIdentifier, origin: { status: Status; index: number }) {
+  const d = resolveDrop(items, active, over, { container: origin.status, index: origin.index })
+  return d && { to: d.to, list: d.list, ...boardMove(d) }
+}
 
 const cols = (c: Partial<Columns>): Columns => ({ backlog: [], todo: [], in_progress: [], done: [], ...c })
 
-describe('dropMove', () => {
+describe('resolveDrop + boardMove', () => {
   // `items` is the drag state at drop time: onDragOver has already moved a cross-column card
   // into its target list; within a column the card is still at its original index.
   it.each([

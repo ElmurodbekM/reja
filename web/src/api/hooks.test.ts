@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { applyMove, applySubtaskPatch, patchTaskIn } from './hooks'
-import type { Subtask, Task } from './types'
+import { applyMove, applySubtaskPatch, moveInTaskList, patchTaskIn, recountSprint } from './hooks'
+import type { Sprint, Subtask, Task } from './types'
 
 const task = (id: number, status: Task['status'] = 'todo') => ({ id, key: `ELM-${id}`, status }) as Task
 
@@ -72,5 +72,34 @@ describe('applyMove', () => {
   it('returns the same list for an unknown task', () => {
     const l = list()
     expect(applyMove(l, { id: 99, beforeId: 1 })).toBe(l)
+  })
+})
+
+describe('moveInTaskList', () => {
+  const list = [task(1), task(2), task(3)]
+  const ids = (l: { id: number }[]) => l.map((x) => x.id)
+  it('reorders rank-ordered lists (no sort, or sort=rank)', () => {
+    expect(ids(moveInTaskList(list, {}, { id: 3, afterId: 1, sprintId: 5 }))).toEqual([3, 1, 2])
+    expect(moveInTaskList(list, { sort: 'rank' }, { id: 3, afterId: 1, sprintId: 5 })[0].sprintId).toBe(5)
+  })
+  it('only patches lists sorted by something else', () => {
+    const out = moveInTaskList(list, { sort: 'priority' }, { id: 3, afterId: 1, sprintId: 5 })
+    expect(ids(out)).toEqual([1, 2, 3])
+    expect(out[2].sprintId).toBe(5)
+  })
+})
+
+describe('recountSprint', () => {
+  const s = { id: 7, taskCount: 3, doneCount: 1 } as Sprint
+  it('counts a task moving in and out of the sprint', () => {
+    expect(recountSprint(s, { sprintId: null, status: 'todo' }, { sprintId: 7, status: 'todo' })).toMatchObject({ taskCount: 4, doneCount: 1 })
+    expect(recountSprint(s, { sprintId: 7, status: 'done' }, { sprintId: null, status: 'done' })).toMatchObject({ taskCount: 2, doneCount: 0 })
+  })
+  it('counts a task finished or reopened inside the sprint', () => {
+    expect(recountSprint(s, { sprintId: 7, status: 'todo' }, { sprintId: 7, status: 'done' })).toMatchObject({ taskCount: 3, doneCount: 2 })
+    expect(recountSprint(s, { sprintId: 7, status: 'done' }, { sprintId: 7, status: 'in_progress' })).toMatchObject({ taskCount: 3, doneCount: 0 })
+  })
+  it('returns the same sprint when nothing changes for it', () => {
+    expect(recountSprint(s, { sprintId: 1, status: 'todo' }, { sprintId: 2, status: 'done' })).toBe(s)
   })
 })

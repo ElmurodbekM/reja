@@ -1,5 +1,7 @@
+import { useState } from 'react'
 import { useBoard } from '../api/hooks'
 import { Board } from '../components/Board'
+import { CompleteSprintDialog } from '../components/CompleteSprintDialog'
 import { SprintHeader } from '../components/SprintHeader'
 import { useT } from '../i18n'
 import { useProject } from './ProjectLayout'
@@ -24,15 +26,16 @@ export default function ProjectBoard() {
   const t = useT()
   const project = useProject()
   const { data, isPending, isError } = useBoard(project.id)
+  const [completing, setCompleting] = useState(false)
 
   if (isPending) return <Skeleton />
   if (isError) return <p className="py-10 text-center text-muted">{t('app.error')}</p>
   return (
     // No transform animation here: it would become the containing block of the fixed drag overlay.
     <div>
-      {/* The Complete dialog arrives with sprint planning (backlog). */}
-      {data.sprint && <SprintHeader sprint={data.sprint} project={project} onComplete={() => {}} />}
+      {data.sprint && <SprintHeader sprint={data.sprint} project={project} onComplete={() => setCompleting(true)} />}
       <Board tasks={data.tasks} sprint={data.sprint} project={project} />
+      {completing && data.sprint && <CompleteSprintDialog sprint={data.sprint} project={project} onClose={() => setCompleting(false)} />}
     </div>
   )
 }
