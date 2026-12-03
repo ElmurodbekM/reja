@@ -1,7 +1,11 @@
-/** True when keyboard input goes to a text-entry control, so single-key shortcuts must not fire. */
-export function isTyping(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) return false
-  return target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)
+/**
+ * True when keyboard input goes to a text-entry control, so single-key shortcuts must not fire.
+ * Reads only `tagName` / `isContentEditable`, so it works on any event target.
+ */
+export function isTypingTarget(target: EventTarget | null): boolean {
+  const el = target as { tagName?: unknown; isContentEditable?: unknown } | null
+  if (!el || typeof el.tagName !== 'string') return false
+  return el.isContentEditable === true || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName)
 }
 
 /** Blurs a field and moves focus to its enclosing dialog (the task panel), keeping shortcuts live. */

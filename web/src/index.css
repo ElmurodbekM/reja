@@ -180,6 +180,17 @@ dialog[open] {
   }
 }
 
+/* Command palette group headings (cmdk renders them). */
+[cmdk-group-heading] {
+  padding: 10px 12px 4px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--subtle);
+}
+[cmdk-group]:first-child [cmdk-group-heading] {
+  padding-top: 4px;
+}
+
 /* Native date input inside DuePicker: our own icon opens the picker. */
 .due-input::-webkit-calendar-picker-indicator {
   display: none;

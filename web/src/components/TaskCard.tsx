@@ -78,6 +78,7 @@ export function TaskCard({ task, color, labels, onOpen }: Props) {
       ref={setNodeRef}
       style={style}
       data-task-card={task.key}
+      data-task-nav=""
       {...attributes}
       {...listeners}
       onKeyDown={onKeyDown}

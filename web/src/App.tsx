@@ -9,6 +9,7 @@ import ProjectLayout from './pages/ProjectLayout'
 import ProjectBacklog from './pages/ProjectBacklog'
 import ProjectBoard from './pages/ProjectBoard'
 import ProjectTasks from './pages/ProjectTasks'
+import Settings from './pages/Settings'
 
 function Splash({ text }: { text: string }) {
   return <div className="flex min-h-full items-center justify-center text-subtle">{text}</div>
@@ -44,6 +45,7 @@ export default function App() {
             <Route path="backlog" element={<ProjectBacklog />} />
             <Route path="tasks" element={<ProjectTasks />} />
           </Route>
+          <Route path="/settings" element={<Settings />} />
         </Route>
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />

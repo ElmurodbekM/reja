@@ -1,10 +1,12 @@
-import { Pencil, Plus, Settings, Sun } from 'lucide-react'
+import { Pencil, Plus, Search, Settings, Sun } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { NavLink, useLocation } from 'react-router'
 import { useProjects, useTasks, useToday } from '../api/hooks'
 import type { Project } from '../api/types'
 import { useT } from '../i18n'
 import { projectIcon } from '../lib/projectIcons'
+import { modKey } from '../lib/shortcuts'
+import { useCommands } from './CommandPalette'
 import { useProjectDialog } from './ProjectDialog'
 
 const item =
@@ -63,6 +65,7 @@ function ProjectItem({ project, onNavigate }: { project: Project; onNavigate?: (
 export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const t = useT()
   const openDialog = useProjectDialog()
+  const { openPalette } = useCommands()
   const { data: projects } = useProjects()
   const { data: today } = useToday()
   const todayCount = today ? today.overdue.length + today.dueToday.length + today.inProgress.length : undefined
@@ -71,6 +74,21 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   return (
     <nav aria-label={t('nav.label')} className="flex h-full flex-col gap-0.5 px-2.5 pt-4 pb-3">
       <div className="px-2.5 pb-4 text-[16px] font-extrabold tracking-[-0.03em]">reja</div>
+
+      <button
+        type="button"
+        onClick={() => {
+          onNavigate?.()
+          openPalette()
+        }}
+        className={`${item} mb-1 cursor-pointer`}
+      >
+        <Search size={15} className="shrink-0" aria-hidden />
+        {t('palette.search')}
+        <kbd aria-hidden className="ml-auto rounded border border-line px-1 font-sans text-[10px] leading-4 text-subtle max-md:hidden">
+          {modKey()} K
+        </kbd>
+      </button>
 
       <NavItem to="/" end onNavigate={onNavigate}>
         <Sun size={15} strokeWidth={2.25} className="shrink-0 text-[#e8a317]" aria-hidden />

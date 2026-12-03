@@ -39,6 +39,7 @@ function SortableRow({ task, project, onOpen }: RowProps) {
       }}
       style={style}
       data-row-handle={task.key}
+      data-task-nav=""
       {...attributes}
       aria-label={`${task.key} ${task.title}`}
       {...listeners}

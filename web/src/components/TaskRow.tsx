@@ -57,6 +57,7 @@ export function TaskRow({ task, project, onOpen, hideDue, tabbable = true }: Pro
       <button
         type="button"
         tabIndex={tabbable ? undefined : -1}
+        data-task-nav={tabbable ? '' : undefined}
         onClick={() => onOpen(task)}
         className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 text-left outline-none after:absolute after:inset-0 after:rounded-card after:content-[''] focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-focus"
       >

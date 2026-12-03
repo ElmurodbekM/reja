@@ -7,7 +7,7 @@ import { useDeleteTask, useProjects, useTask, useUpdateTask, type TaskPatch } fr
 import type { Status, Task } from '../api/types'
 import { useLang, useT } from '../i18n'
 import { dueLabel, localDate, localToday } from '../lib/dates'
-import { isTyping, leaveField } from '../lib/focus'
+import { isTypingTarget, leaveField } from '../lib/focus'
 import { projectIcon } from '../lib/projectIcons'
 import { useFlushOnUnmount } from '../lib/useFlushOnUnmount'
 import { DuePicker } from './DuePicker'
@@ -81,7 +81,7 @@ export function TaskPanel() {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.defaultPrevented) return
       e.preventDefault()
-      if (isTyping(e.target)) leaveField(e.target as HTMLElement)
+      if (isTypingTarget(e.target)) leaveField(e.target as HTMLElement)
       else closeRef.current()
     }
     document.addEventListener('keydown', onKey)
@@ -141,7 +141,7 @@ function PanelBody({ taskKey, onClose }: { taskKey: string; onClose: () => void 
   // Property shortcuts. Physical key codes, so they also work on a Russian layout.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || isTyping(e.target)) return
+      if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || isTypingTarget(e.target)) return
       const menus: Record<string, Menu> = { KeyS: 'status', KeyP: 'priority', KeyL: 'labels' }
       if (e.code in menus) {
         e.preventDefault()

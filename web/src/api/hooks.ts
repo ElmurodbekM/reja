@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { api } from './client'
 import { getLang, translate } from '../i18n'
@@ -15,6 +15,9 @@ export const keys = {
   tasks: (projectId: number, filters: TaskFilters) => ['tasks', projectId, filters] as const,
   task: (key: string) => ['task', key] as const,
   sprints: (projectId: number) => ['sprints', projectId] as const,
+  // Under `projects`, so every project mutation refreshes it too.
+  allProjects: ['projects', 'all'] as const,
+  search: (q: string) => ['search', q] as const,
 }
 
 // ---- queries ----
@@ -22,6 +25,18 @@ export const keys = {
 export const useAuthState = () => useQuery({ queryKey: keys.auth, queryFn: () => api<AuthState>('GET', '/auth/state'), staleTime: Infinity })
 
 export const useProjects = () => useQuery({ queryKey: keys.projects, queryFn: () => api<Project[]>('GET', '/projects') })
+
+/** Every project including archived ones (Settings lists the archived ones). */
+export const useAllProjects = () => useQuery({ queryKey: keys.allProjects, queryFn: () => api<Project[]>('GET', '/projects?archived=true') })
+
+/** Task search for the command palette; keeps showing the previous results while the next ones load. */
+export const useSearch = (q: string) =>
+  useQuery({
+    queryKey: keys.search(q),
+    queryFn: () => api<Task[]>('GET', `/search?q=${encodeURIComponent(q)}`),
+    enabled: q !== '',
+    placeholderData: keepPreviousData,
+  })
 
 export const useLabels = () => useQuery({ queryKey: keys.labels, queryFn: () => api<Label[]>('GET', '/labels') })
 
@@ -320,4 +335,39 @@ export function useLabelMutations() {
     update: useMutation({ mutationFn: ({ id, ...b }: { id: number; name?: string; color?: string }) => api<Label>('PATCH', `/labels/${id}`, b), onSuccess }),
     remove: useMutation({ mutationFn: (id: number) => api<void>('DELETE', `/labels/${id}`), onSuccess }),
   }
+}
+
+// ---- account and data ----
+
+/**
+ * Signs out. The auth query never goes stale on its own (staleTime Infinity), so it is set to
+ * "signed out" right away: the boot gate then routes to /login. Everything else is dropped.
+ */
+export function useLogout() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: () => api<void>('POST', '/auth/logout'),
+    onSuccess: () => {
+      qc.setQueryData<AuthState>(keys.auth, { needsSetup: false, authenticated: false })
+      qc.removeQueries({ predicate: (q) => q.queryKey[0] !== keys.auth[0] })
+    },
+  })
+}
+
+/** Changes the password; the server signs out every other session, so auth state is re-read. */
+export function useChangePassword() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (b: { current: string; new: string }) => api<void>('POST', '/auth/password', b),
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.auth }),
+  })
+}
+
+/** Replaces all data with an export document, then resets every cached view to refetch it. */
+export function useImportData() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (doc: unknown) => api<void>('POST', '/import', doc),
+    onSuccess: () => qc.resetQueries({ predicate: (q) => q.queryKey[0] !== keys.auth[0] }),
+  })
 }

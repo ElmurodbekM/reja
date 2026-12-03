@@ -5,6 +5,7 @@ export type ThemeChoice = 'system' | 'light' | 'dark'
 const STORAGE_KEY = 'reja.theme'
 let mql: MediaQueryList | null = null
 let mqlListener: (() => void) | null = null
+const choiceListeners = new Set<() => void>()
 
 export function getTheme(): ThemeChoice {
   try {
@@ -38,6 +39,15 @@ export function applyTheme(choice: ThemeChoice): void {
   } else {
     setDark(choice === 'dark')
   }
+  choiceListeners.forEach((l) => l())
+}
+
+/** The saved theme choice ('system' | 'light' | 'dark'); re-renders when applyTheme changes it. */
+export function useThemeChoice(): ThemeChoice {
+  return useSyncExternalStore((cb) => {
+    choiceListeners.add(cb)
+    return () => choiceListeners.delete(cb)
+  }, getTheme)
 }
 
 /** The theme actually applied ('light' | 'dark'), tracking changes to <html data-theme>. */
