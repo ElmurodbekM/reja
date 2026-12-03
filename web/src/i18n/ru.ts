@@ -142,6 +142,7 @@ export const ru: Record<keyof typeof en, string> = {
   'sprint.deleteConfirmButton': 'Удалить',
   'sprint.deleted': '«{name}» удалён',
   'sprint.anotherActive': 'Уже есть активный спринт. Завершите его, прежде чем начинать этот.',
+  'sprint.conflict': 'Этот спринт уже нельзя начать. Возможно, он изменился в другом месте — обновите страницу.',
   'sprint.datesInvalid': 'Дата окончания не может быть раньше даты начала.',
   'sprint.completeTitle': 'Завершить «{name}»',
   'sprint.openLeft': 'Незавершённых задач: {n}. Куда их перенести?',

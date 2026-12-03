@@ -30,8 +30,9 @@ export function CompleteSprintDialog({ sprint, project, onClose }: Props) {
 
   async function submit() {
     setError(null)
+    // With nothing left open there is nothing to carry; 'next' would make the server create an empty sprint.
     try {
-      await complete.mutateAsync({ id: sprint.id, today: localToday(), carryOver: carry })
+      await complete.mutateAsync({ id: sprint.id, today: localToday(), carryOver: open > 0 ? carry : 'backlog' })
       toast(t('sprint.completed', { name }))
       return true
     } catch {

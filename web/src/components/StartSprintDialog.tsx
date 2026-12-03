@@ -1,7 +1,7 @@
 import { useId, useState } from 'react'
 import { toast } from 'sonner'
 import { ApiError } from '../api/client'
-import { useSprintMutations } from '../api/hooks'
+import { useSprintMutations, useSprints } from '../api/hooks'
 import type { Project, Sprint } from '../api/types'
 import { useT } from '../i18n'
 import { addDays, localToday } from '../lib/dates'
@@ -13,13 +13,15 @@ type FieldsProps = {
   end: string
   goal: string
   required: boolean
+  /** Focus the start date when the dialog opens. */
+  autoFocus?: boolean
   onStart: (v: string) => void
   onEnd: (v: string) => void
   onGoal: (v: string) => void
 }
 
 /** Start / end date pickers and the goal textarea, shared by the start and edit dialogs. */
-function SprintFields({ start, end, goal, required, onStart, onEnd, onGoal }: FieldsProps) {
+function SprintFields({ start, end, goal, required, autoFocus, onStart, onEnd, onGoal }: FieldsProps) {
   const t = useT()
   const id = useId()
   return (
@@ -29,7 +31,7 @@ function SprintFields({ start, end, goal, required, onStart, onEnd, onGoal }: Fi
           <label htmlFor={`${id}-start`} className={labelCls}>
             {t('sprint.startDate')}
           </label>
-          <input id={`${id}-start`} type="date" required={required} value={start} onChange={(e) => onStart(e.target.value)} className={`${fieldCls} tabular-nums`} />
+          <input id={`${id}-start`} type="date" data-autofocus={autoFocus || undefined} required={required} value={start} onChange={(e) => onStart(e.target.value)} className={`${fieldCls} tabular-nums`} />
         </div>
         <div>
           <label htmlFor={`${id}-end`} className={labelCls}>
@@ -64,16 +66,17 @@ function SprintFields({ start, end, goal, required, onStart, onEnd, onGoal }: Fi
   )
 }
 
-type Props = { sprint: Sprint; project: Project; onClose: () => void }
+type Props = { sprint: Sprint; project: Project; onClose: () => void; /** Called after a successful start, e.g. to move focus. */ onStarted?: () => void }
 
 /**
  * Starts a planned sprint. Dates are prefilled with the sprint's own dates when it has them,
  * else today … today + sprint length − 1; moving the start shifts an untouched end along.
  * Another active sprint (409) gets a clear message.
  */
-export function StartSprintDialog({ sprint, project, onClose }: Props) {
+export function StartSprintDialog({ sprint, project, onClose, onStarted }: Props) {
   const t = useT()
   const { update, start: startSprint } = useSprintMutations()
+  const { refetch: refetchSprints } = useSprints(project.id)
   const today = localToday()
   const span = Math.max(project.sprintLengthDays, 1) - 1
   const own = sprint.startDate && sprint.endDate
@@ -94,9 +97,17 @@ export function StartSprintDialog({ sprint, project, onClose }: Props) {
       if (goal.trim() !== sprint.goal) await update.mutateAsync({ id: sprint.id, goal: goal.trim() })
       await startSprint.mutateAsync({ id: sprint.id, today, startDate: start, endDate: end })
       toast(t('sprint.started', { name }))
+      onStarted?.()
       return true
     } catch (e) {
-      setError(e instanceof ApiError && e.status === 409 ? t('sprint.anotherActive') : t('app.error'))
+      if (!(e instanceof ApiError && e.status === 409)) {
+        setError(t('app.error'))
+        return false
+      }
+      // 409 means another sprint is active, or this one is no longer planned: tell them apart on fresh data.
+      const { data } = await refetchSprints()
+      const otherActive = data?.some((s) => s.state === 'active' && s.id !== sprint.id) ?? false
+      setError(t(otherActive ? 'sprint.anotherActive' : 'sprint.conflict'))
       return false
     }
   }
@@ -112,6 +123,7 @@ export function StartSprintDialog({ sprint, project, onClose }: Props) {
     >
       <SprintFields
         required
+        autoFocus
         start={start}
         end={end}
         goal={goal}
@@ -163,7 +175,7 @@ export function EditSprintDialog({ sprint, onClose }: Omit<Props, 'project'>) {
         </label>
         <input
           id={`${id}-name`}
-          autoFocus
+          data-autofocus
           maxLength={80}
           value={name}
           placeholder={t('sprint.default', { n: sprint.number })}

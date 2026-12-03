@@ -100,7 +100,7 @@ export function SprintBlock({ id, sprint, ids, byId, project, target, onOpen, on
     <section aria-labelledby={headingId} data-sprint-block={sprint ? sprint.id : undefined} className="animate-rise" style={{ '--pc': project.color } as CSSProperties}>
       <header className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 px-0.5">
         <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2.5 gap-y-1">
-          <h2 id={headingId} className="truncate text-[13px] font-bold tracking-[-0.005em]">
+          <h2 id={headingId} tabIndex={-1} className="truncate text-[13px] font-bold tracking-[-0.005em] outline-none focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
             {name}
           </h2>
           {active && (

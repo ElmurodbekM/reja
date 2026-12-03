@@ -13,7 +13,7 @@ async function apiJSON<T>(req: APIRequestContext, method: 'GET' | 'POST' | 'PATC
   return (await res.json()) as T
 }
 
-// The e2e server is shared across spec files: this spec owns the project keys SPR, SPB and SPK.
+// The e2e server is shared across spec files: this spec owns the project keys SPR, SPB, SPK, SPD and SPF.
 async function seedProject(req: APIRequestContext, key: string, tasks: object[]): Promise<Project> {
   const project = await apiJSON<Project>(req, 'POST', '/projects', { key, name: `Sprints ${key}`, color: '#2563eb', icon: 'rocket' })
   for (const t of tasks) await apiJSON<Task>(req, 'POST', `/projects/${project.id}/tasks`, t)
@@ -171,4 +171,46 @@ test('backlog: keyboard moves a task into a sprint and the request carries the s
   await backlog.locator('[data-row-handle="SPK-2"]').focus()
   await page.keyboard.press('Enter')
   await expect(page).toHaveURL(/\?task=SPK-2$/)
+})
+
+test('completing an all-done sprint creates no new sprint', async ({ page }) => {
+  const project = await seedProject(page.request, 'SPD', [])
+  const sprint = await apiJSON<Sprint>(page.request, 'POST', `/projects/${project.id}/sprints`, {})
+  await apiJSON<Task>(page.request, 'POST', `/projects/${project.id}/tasks`, { title: 'Only task', sprintId: sprint.id, status: 'done' })
+  await apiJSON<Sprint>(page.request, 'POST', `/sprints/${sprint.id}/start`, { today: localToday() })
+  const bodies: unknown[] = []
+  page.on('request', (r) => r.url().endsWith('/complete') && bodies.push(r.postDataJSON()))
+
+  await page.goto('/p/SPD/board')
+  await page.locator('[data-sprint-header]').getByRole('button', { name: en['sprint.complete'] }).click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog).toContainText(en['sprint.allDone'])
+  await expect(dialog.getByRole('radio')).toHaveCount(0)
+  await dialog.getByRole('button', { name: en['sprint.completeButton'] }).click()
+  await expect(dialog).toHaveCount(0)
+  expect(bodies[0]).toMatchObject({ carryOver: 'backlog' })
+  const sprints = await apiJSON<Sprint[]>(page.request, 'GET', `/projects/${project.id}/sprints`)
+  expect(sprints.map((s) => s.state)).toEqual(['completed'])
+})
+
+test('start dialog: focus starts on the dates and lands on the sprint after starting; a stale sprint gets a generic conflict', async ({ page }) => {
+  const project = await seedProject(page.request, 'SPF', [{ title: 'Task' }])
+  const s1 = await apiJSON<Sprint>(page.request, 'POST', `/projects/${project.id}/sprints`, {})
+  const s2 = await apiJSON<Sprint>(page.request, 'POST', `/projects/${project.id}/sprints`, {})
+
+  await page.goto('/p/SPF/backlog')
+  await block(page, 'Sprint 1').getByRole('button', { name: en['sprint.start'] }).click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.getByLabel(en['sprint.startDate'])).toBeFocused()
+  await dialog.getByRole('button', { name: en['sprint.startButton'] }).click()
+  await expect(dialog).toHaveCount(0)
+  await expect(block(page, 'Sprint 1').getByRole('heading', { name: 'Sprint 1' })).toBeFocused()
+
+  // Behind the page's back: Sprint 1 completes and Sprint 2 starts, so Sprint 2 is no longer
+  // planned while no *other* sprint is active — the 409 is not the "another active" case.
+  await apiJSON(page.request, 'POST', `/sprints/${s1.id}/complete`, { today: localToday(), carryOver: 'backlog' })
+  await block(page, 'Sprint 2').getByRole('button', { name: en['sprint.start'] }).click()
+  await apiJSON<Sprint>(page.request, 'POST', `/sprints/${s2.id}/start`, { today: localToday() })
+  await page.getByRole('dialog').getByRole('button', { name: en['sprint.startButton'] }).click()
+  await expect(page.getByRole('dialog').getByRole('alert')).toHaveText(en['sprint.conflict'])
 })

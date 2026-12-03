@@ -124,7 +124,18 @@ export default function ProjectBacklog() {
         <DragOverlay>{active ? <RowOverlay task={active} project={project} /> : null}</DragOverlay>
       </DndContext>
 
-      {dialog?.kind === 'start' && <StartSprintDialog sprint={dialog.sprint} project={project} onClose={() => setDialog(null)} />}
+      {dialog?.kind === 'start' && (
+        <StartSprintDialog
+          sprint={dialog.sprint}
+          project={project}
+          onClose={() => setDialog(null)}
+          // Its Start button disappears once the sprint is active; land on the sprint's heading instead.
+          onStarted={() => {
+            const id = dialog.sprint.id
+            setTimeout(() => document.querySelector<HTMLElement>(`[data-sprint-block="${id}"] h2`)?.focus())
+          }}
+        />
+      )}
       {dialog?.kind === 'edit' && <EditSprintDialog sprint={dialog.sprint} onClose={() => setDialog(null)} />}
       {dialog?.kind === 'complete' && <CompleteSprintDialog sprint={dialog.sprint} project={project} onClose={() => setDialog(null)} />}
     </div>

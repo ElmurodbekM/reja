@@ -140,6 +140,7 @@ export const en = {
   'sprint.deleteConfirmButton': 'Delete',
   'sprint.deleted': '{name} deleted',
   'sprint.anotherActive': 'Another sprint is already active. Complete it before starting this one.',
+  'sprint.conflict': 'This sprint can’t be started any more. It may have changed elsewhere; reload to see its current state.',
   'sprint.datesInvalid': 'The end date can’t be before the start date.',
   'sprint.completeTitle': 'Complete {name}',
   'sprint.openLeft': 'Unfinished tasks: {n}. Where should they go?',

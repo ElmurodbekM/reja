@@ -181,6 +181,18 @@ function findCachedTask(qc: QueryClient, id: number): Task | undefined {
   return undefined
 }
 
+/**
+ * The task fields a move changes, for optimistic caches. Mirrors the server rule that a
+ * backlog-status task getting a sprint becomes "todo" (unless the move sets a status itself).
+ */
+export function movePatch(move: TaskMove, before: Pick<Task, 'status'> | undefined): Partial<Task> {
+  const patch: Partial<Task> = {}
+  if (move.status !== undefined) patch.status = move.status
+  if (move.sprintId !== undefined) patch.sprintId = move.sprintId
+  if (move.sprintId != null && move.status === undefined && before?.status === 'backlog') patch.status = 'todo'
+  return patch
+}
+
 const MOVE_KEY = ['moveTask'] as const
 const MOVE_CACHES = [...TASK_CACHES, 'sprints'] as const
 
@@ -200,14 +212,14 @@ export function useMoveTask() {
     onMutate: async (move) => {
       await Promise.all(MOVE_CACHES.map((k) => qc.cancelQueries({ queryKey: [k] })))
       const snapshot = MOVE_CACHES.flatMap((k) => qc.getQueriesData({ queryKey: [k] }))
-      const patch: Partial<Task> = {}
-      if (move.status !== undefined) patch.status = move.status
-      if (move.sprintId !== undefined) patch.sprintId = move.sprintId
       const before = findCachedTask(qc, move.id)
+      const patch = movePatch(move, before)
+      // The move as the caches see it: with the status the server will derive.
+      const effective: TaskMove = { ...move, ...(patch.status !== undefined ? { status: patch.status } : {}) }
       const recount = (s: Sprint) => (before ? recountSprint(s, before, { ...before, ...patch }) : s)
-      qc.setQueriesData<BoardData>({ queryKey: ['board'] }, (d) => (d ? { ...d, sprint: d.sprint && recount(d.sprint), tasks: applyMove(d.tasks, move) } : d))
+      qc.setQueriesData<BoardData>({ queryKey: ['board'] }, (d) => (d ? { ...d, sprint: d.sprint && recount(d.sprint), tasks: applyMove(d.tasks, effective) } : d))
       for (const [key, d] of qc.getQueriesData<Task[]>({ queryKey: ['tasks'] })) {
-        if (d) qc.setQueryData(key, moveInTaskList(d, key[2] as TaskFilters | undefined, move))
+        if (d) qc.setQueryData(key, moveInTaskList(d, key[2] as TaskFilters | undefined, effective))
       }
       qc.setQueriesData<Sprint[]>({ queryKey: ['sprints'] }, (d) => d?.map(recount))
       for (const k of ['today', 'task'] as const) qc.setQueriesData({ queryKey: [k] }, (d: unknown) => patchTaskIn(d, move.id, patch))

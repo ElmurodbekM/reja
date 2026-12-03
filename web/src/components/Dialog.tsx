@@ -19,7 +19,8 @@ type Props = {
 
 /**
  * Small modal form on a native <dialog> (focus trap and Escape for free): title, close button,
- * body, an alert line for errors, Cancel and a primary submit button.
+ * body, an alert line for errors, Cancel and a primary submit button. Mark the field that
+ * should get initial focus with `data-autofocus`.
  */
 export function FormDialog({ title, submitLabel, busy, error, onSubmit, onClose, children }: Props) {
   const t = useT()
@@ -28,7 +29,10 @@ export function FormDialog({ title, submitLabel, busy, error, onSubmit, onClose,
 
   useEffect(() => {
     const d = ref.current
-    if (d && !d.open) d.showModal()
+    if (!d || d.open) return
+    d.showModal()
+    // showModal focuses the first control (the close button); React's autoFocus ran before it.
+    d.querySelector<HTMLElement>('[data-autofocus]')?.focus()
   }, [])
 
   async function submit(e: FormEvent) {

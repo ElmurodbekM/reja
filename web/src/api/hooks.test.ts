@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applyMove, applySubtaskPatch, moveInTaskList, patchTaskIn, recountSprint } from './hooks'
+import { applyMove, applySubtaskPatch, moveInTaskList, movePatch, patchTaskIn, recountSprint } from './hooks'
 import type { Sprint, Subtask, Task } from './types'
 
 const task = (id: number, status: Task['status'] = 'todo') => ({ id, key: `ELM-${id}`, status }) as Task
@@ -101,5 +101,19 @@ describe('recountSprint', () => {
   })
   it('returns the same sprint when nothing changes for it', () => {
     expect(recountSprint(s, { sprintId: 1, status: 'todo' }, { sprintId: 2, status: 'done' })).toBe(s)
+  })
+})
+
+describe('movePatch', () => {
+  // Mirrors the server: a backlog-status task that gets a sprint becomes "todo".
+  it.each([
+    { name: 'backlog task into a sprint becomes todo', move: { id: 1, sprintId: 7 }, before: 'backlog' as const, want: { sprintId: 7, status: 'todo' } },
+    { name: 'in-progress task into a sprint keeps its status', move: { id: 1, sprintId: 7 }, before: 'in_progress' as const, want: { sprintId: 7 } },
+    { name: 'back to the backlog leaves the status unchanged', move: { id: 1, sprintId: null }, before: 'todo' as const, want: { sprintId: null } },
+    { name: 'an explicit status wins', move: { id: 1, sprintId: 7, status: 'done' as const }, before: 'backlog' as const, want: { sprintId: 7, status: 'done' } },
+    { name: 'reorder only: empty patch', move: { id: 1, beforeId: 2 }, before: 'backlog' as const, want: {} },
+    { name: 'unknown cached task: no status guess', move: { id: 1, sprintId: 7 }, before: undefined, want: { sprintId: 7 } },
+  ])('$name', ({ move, before, want }) => {
+    expect(movePatch(move, before && { status: before })).toEqual(want)
   })
 })
