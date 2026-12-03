@@ -56,7 +56,8 @@ export function QuickCreate({ onClose }: { onClose: () => void }) {
   const [projectKey, setProjectKey] = useState(initial?.key ?? '')
   const [title, setTitle] = useState('')
   const [error, setError] = useState<string | null>(null)
-  const project = projects.find((p) => p.key === projectKey)
+  // Projects may load after the dialog opened: fall back to the default until one is picked.
+  const project = projects.find((p) => p.key === projectKey) ?? initial
 
   // Only the board of the chosen project puts new tasks into its active sprint.
   const onItsBoard = !!project && route.project?.id === project.id && route.tab === 'board'
@@ -65,7 +66,11 @@ export function QuickCreate({ onClose }: { onClose: () => void }) {
 
   async function submit(keepOpen: boolean): Promise<boolean> {
     const name = title.trim()
-    if (!project || !name || create.isPending) return false
+    if (!project || create.isPending) return false
+    if (!name) {
+      setError(t('quick.titleRequired'))
+      return false
+    }
     setError(null)
     try {
       const task = await create.mutateAsync({ projectId: project.id, title: name, ...(sprint ? { sprintId: sprint.id } : {}) })
@@ -134,7 +139,7 @@ export function QuickCreate({ onClose }: { onClose: () => void }) {
               <div className="relative">
                 <select
                   id={`${id}-project`}
-                  value={projectKey}
+                  value={project?.key ?? ''}
                   onChange={(e) => setProjectKey(e.target.value)}
                   style={{ color: project?.color }}
                   className={`${fieldCls} cursor-pointer appearance-none pr-8 font-semibold`}

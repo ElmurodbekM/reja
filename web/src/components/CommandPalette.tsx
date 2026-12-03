@@ -103,7 +103,12 @@ export function CommandPalette({ onClose, onNewTask }: { onClose: () => void; on
   }
 
   const byId = new Map((projects ?? []).map((p) => [p.id, p]))
+  // Results belong to the text in the box only once the debounce settled and they are not the
+  // previous query's placeholder; until then they show dimmed and can't be picked (no stale Enter).
+  const fresh = debounced === query.trim() && !search.isPlaceholderData
   const tasks: Task[] = q && debounced ? (search.data ?? []) : []
+  const pickable = fresh && !search.isError ? tasks : []
+  const searchFailed = !!q && fresh && search.isError
   const matches = (...s: string[]) => !q || s.some((x) => x.toLowerCase().includes(q))
   const activeProjects = (projects ?? []).filter((p) => !p.archived && matches(p.name, p.key))
   const actions: Action[] = [
@@ -119,11 +124,11 @@ export function CommandPalette({ onClose, onNewTask }: { onClose: () => void; on
   // Searching: tasks first. Otherwise commands lead.
   const groups = q ? (['tasks', 'projects', 'commands'] as const) : (['commands', 'projects'] as const)
   const values = groups.flatMap((g) =>
-    g === 'tasks' ? tasks.map((x) => `task:${x.id}`) : g === 'projects' ? activeProjects.map((p) => `project:${p.id}`) : actions.map((a) => `cmd:${a.id}`),
+    g === 'tasks' ? pickable.map((x) => `task:${x.id}`) : g === 'projects' ? activeProjects.map((p) => `project:${p.id}`) : actions.map((a) => `cmd:${a.id}`),
   )
   // The first item stays selected as results change, until the user moves the selection.
   const selected = picked && values.includes(picked) ? picked : (values[0] ?? '')
-  const loading = !!q && (search.isFetching || debounced.toLowerCase() !== q)
+  const loading = !!q && !searchFailed && (search.isFetching || !fresh)
 
   const openTask = (key: string) =>
     run(() =>
@@ -135,12 +140,18 @@ export function CommandPalette({ onClose, onNewTask }: { onClose: () => void; on
     )
 
   const section = {
-    tasks: tasks.length > 0 && (
-      <Command.Group key="tasks" heading={t('palette.tasks')}>
-        {tasks.map((task) => (
-          <TaskItem key={task.id} task={task} project={byId.get(task.projectId)} onSelect={() => openTask(task.key)} />
-        ))}
-      </Command.Group>
+    tasks: searchFailed ? (
+      <p key="tasks" role="alert" className="px-3 py-3 text-[12.5px] text-danger">
+        {t('palette.error')}
+      </p>
+    ) : (
+      tasks.length > 0 && !search.isError && (
+        <Command.Group key="tasks" heading={t('palette.tasks')}>
+          {tasks.map((task) => (
+            <TaskItem key={task.id} task={task} project={byId.get(task.projectId)} stale={!fresh} onSelect={() => openTask(task.key)} />
+          ))}
+        </Command.Group>
+      )
     ),
     projects: activeProjects.length > 0 && (
       <Command.Group key="projects" heading={t('palette.projects')}>
@@ -190,7 +201,7 @@ export function CommandPalette({ onClose, onNewTask }: { onClose: () => void; on
           <Kbd>Esc</Kbd>
         </div>
         <Command.List className="max-h-[min(440px,58vh)] scroll-py-2 overflow-y-auto p-2">
-          {values.length === 0 && <p className="px-3 py-10 text-center text-[13px] text-subtle">{loading ? t('palette.searching') : t('palette.empty')}</p>}
+          {values.length === 0 && tasks.length === 0 && !searchFailed && <p className="px-3 py-10 text-center text-[13px] text-subtle">{loading ? t('palette.searching') : t('palette.empty')}</p>}
           {groups.map((g) => section[g])}
         </Command.List>
         <div className="flex items-center justify-between gap-3 border-t border-line/70 px-4 py-2 text-[11.5px] text-subtle max-sm:hidden">
@@ -213,11 +224,11 @@ function Kbd({ children }: { children: ReactNode }) {
   )
 }
 
-function TaskItem({ task, project, onSelect }: { task: Task; project?: Project; onSelect: () => void }) {
+function TaskItem({ task, project, stale, onSelect }: { task: Task; project?: Project; stale: boolean; onSelect: () => void }) {
   const color = project?.color ?? FALLBACK_COLOR
   const done = task.status === 'done'
   return (
-    <Command.Item value={`task:${task.id}`} onSelect={onSelect} className={itemCls}>
+    <Command.Item value={`task:${task.id}`} disabled={stale} onSelect={onSelect} className={`${itemCls} data-[disabled=true]:opacity-45`}>
       <StatusCircle status={task.status} color={color} />
       <span className="w-14 shrink-0 text-[11px] font-bold tabular-nums" style={{ color }}>
         {task.key}

@@ -12,6 +12,9 @@ import { localToday } from '../lib/dates'
 import { projectIcon } from '../lib/projectIcons'
 import { applyTheme, useThemeChoice, type ThemeChoice } from '../lib/theme'
 
+/** The server's import body limit (internal/api/transfer.go maxImportBody). */
+const MAX_IMPORT_BYTES = 50 << 20
+
 const buttonCls =
   'inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg bg-chip px-3 py-1.5 text-[12.5px] font-medium text-fg transition-colors hover:bg-hover disabled:cursor-default disabled:opacity-40'
 
@@ -340,8 +343,15 @@ function DataSection() {
   async function pick(file: File | undefined) {
     if (fileInput.current) fileInput.current.value = ''
     if (!file) return
+    if (file.size > MAX_IMPORT_BYTES) return void toast.error(t('settings.importTooLarge'))
+    let text: string
+    try {
+      text = await file.text()
+    } catch {
+      return void toast.error(t('settings.importUnreadable'))
+    }
     setError(null)
-    setPending({ name: file.name, text: await file.text() })
+    setPending({ name: file.name, text })
   }
 
   async function confirmImport(): Promise<boolean> {
@@ -358,7 +368,8 @@ function DataSection() {
       toast.success(t('settings.imported'))
       return true
     } catch (err) {
-      setError(errorText(err, t('app.error')))
+      const tooLarge = err instanceof ApiError && (err.status === 413 || /too large/i.test(err.message))
+      setError(tooLarge ? t('settings.importTooLarge') : errorText(err, t('app.error')))
       return false
     }
   }

@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
 import { en } from '../src/i18n/en'
 import { ru } from '../src/i18n/ru'
@@ -16,7 +16,7 @@ async function apiJSON<T>(req: APIRequestContext, method: 'GET' | 'POST' | 'PATC
   return (await res.json()) as T
 }
 
-// The e2e server is shared across spec files: this spec owns the project keys PAL, PAB, SET and SEA.
+// The e2e server is shared across spec files: this spec owns the project keys PAL, PAB, SET, SEA and PST.
 async function seedProject(req: APIRequestContext, key: string, tasks: object[] = []): Promise<Project> {
   const project = await apiJSON<Project>(req, 'POST', '/projects', { key, name: `Palette ${key}`, color: '#16a34a', icon: 'leaf' })
   for (const t of tasks) await apiJSON<Task>(req, 'POST', `/projects/${project.id}/tasks`, t)
@@ -111,6 +111,46 @@ test('Cmd+K finds a task by title and Enter opens its panel; Esc returns focus',
   await expect(page).toHaveURL(/\/p\/SEA\/board/)
 })
 
+test('palette: Enter never opens a stale result; a failed search says so', async ({ page }) => {
+  await seedProject(page.request, 'PST', [{ title: 'Quokka feeding schedule' }])
+  await page.goto('/')
+  await page.keyboard.press('ControlOrMeta+k')
+  const dialog = palette(page)
+  await page.keyboard.type('quokka')
+  await expect(dialog.getByRole('option', { name: /PST-1/ })).toHaveAttribute('aria-selected', 'true')
+
+  // The next query's results are slow: the old hit stays visible but can't be picked.
+  await page.route('**/api/v1/search?q=quokkaz*', async (route) => {
+    await new Promise((r) => setTimeout(r, 1500))
+    await route.continue()
+  })
+  await page.keyboard.type('z')
+  await page.waitForTimeout(250)
+  await expect(dialog.getByRole('option', { name: /PST-1/ })).toHaveAttribute('aria-disabled', 'true')
+  await page.keyboard.press('Enter')
+  await expect(dialog).toBeVisible()
+  await expect(page).not.toHaveURL(/task=/)
+  await expect(dialog.getByText(en['palette.empty'])).toBeVisible()
+  await expect(page).not.toHaveURL(/task=/)
+
+  await page.route('**/api/v1/search?q=boom*', (route) => route.fulfill({ status: 500, contentType: 'application/json', body: '{"error":{"code":"internal","message":"x"}}' }))
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.type('boom')
+  await expect(dialog.getByRole('alert')).toHaveText(en['palette.error'])
+  await expect(dialog.getByText(en['palette.empty'])).toHaveCount(0)
+})
+
+test('quick create rejects a blank title', async ({ page }) => {
+  await page.goto('/p/PST/backlog')
+  await expect(page.locator('[data-task-row="PST-1"]')).toBeVisible()
+  await page.keyboard.press('c')
+  const dialog = quickCreate(page)
+  await page.keyboard.type('   ')
+  await page.keyboard.press('Enter')
+  await expect(dialog.getByRole('alert')).toHaveText(en['quick.titleRequired'])
+  await expect(dialog).toBeVisible()
+})
+
 test('J/K move focus through task rows and Enter opens the focused one', async ({ page }) => {
   await page.goto('/p/SEA/tasks')
   await expect(page.locator('[data-task-row="SEA-2"]')).toBeVisible()
@@ -154,7 +194,7 @@ test('settings: language, labels, archived projects', async ({ page }) => {
   await expect(page.getByRole('main').getByRole('heading', { name: ru['nav.settings'], level: 1 })).toBeVisible()
 })
 
-test('export downloads a version 1 file; importing it back keeps the data', async ({ page }) => {
+test('export downloads a version 1 file; importing it back keeps the data', async ({ page }, testInfo) => {
   await page.goto('/settings')
   const data = page.getByRole('main').getByRole('region', { name: en['settings.data'] })
 
@@ -174,6 +214,13 @@ test('export downloads a version 1 file; importing it back keeps the data', asyn
   await expect(page.getByText(en['settings.imported'])).toBeVisible()
   await expect(sidebar(page).getByRole('link', { name: /Palette PAL/ })).toBeVisible()
   expect((await apiJSON<Task>(page.request, 'GET', '/tasks/PAL-2')).title).toBe('Water the plants')
+
+  // A file over the server's 50 MB limit is refused before it is read.
+  const huge = testInfo.outputPath('huge.json')
+  writeFileSync(huge, Buffer.alloc(50 * 1024 * 1024 + 1, 32))
+  await data.getByLabel(en['settings.importFile']).setInputFiles(huge)
+  await expect(page.getByText(en['settings.importTooLarge'])).toBeVisible()
+  await expect(page.getByRole('dialog', { name: en['settings.importTitle'] })).toHaveCount(0)
 
   // A bad file is rejected with the server's message and changes nothing.
   await data.getByLabel(en['settings.importFile']).setInputFiles({ name: 'bad.json', mimeType: 'application/json', buffer: Buffer.from('{"version":1}') })

@@ -232,4 +232,8 @@ export const en = {
   'settings.wrongCurrent': 'The current password is incorrect',
   'settings.logout': 'Log out',
   'settings.logoutHint': 'Sign out on this device.',
+  'palette.error': 'Search failed. Try again in a moment.',
+  'quick.titleRequired': 'Give the task a title',
+  'settings.importTooLarge': 'This file is too large to import (the limit is 50 MB).',
+  'settings.importUnreadable': 'This file couldn’t be read.',
 } as const

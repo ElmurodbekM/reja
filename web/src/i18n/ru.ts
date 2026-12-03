@@ -234,4 +234,8 @@ export const ru: Record<keyof typeof en, string> = {
   'settings.wrongCurrent': 'Текущий пароль неверен',
   'settings.logout': 'Выйти',
   'settings.logoutHint': 'Выйти на этом устройстве.',
+  'palette.error': 'Поиск не удался. Попробуйте чуть позже.',
+  'quick.titleRequired': 'Введите название задачи',
+  'settings.importTooLarge': 'Файл слишком большой для импорта (максимум 50 МБ).',
+  'settings.importUnreadable': 'Не удалось прочитать этот файл.',
 }
